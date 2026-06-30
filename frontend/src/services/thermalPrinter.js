@@ -704,8 +704,8 @@ class ThermalPrinterService extends EventTarget {
       });
       let itemName = item.name
       const isFrozen = item.frozen || item.is_frozen || itemName.includes('FROZEN') || itemName.includes('(Frozen)')
-      if (isFrozen && !itemName.includes('[FROZEN]')) {
-        itemName += ' [FROZEN]'
+      if (isFrozen && !itemName.includes(' frozen') && !itemName.includes(' Frozen') && !itemName.includes(' FROZEN')) {
+        itemName += ' frozen'
       }
       console.log('📝 Final itemName (native):', itemName);
       addWrappedLine(itemName, { bold: true })
@@ -981,8 +981,8 @@ class ThermalPrinterService extends EventTarget {
       // Item name
       let itemName = item.name
       const isFrozen = item.frozen || item.is_frozen || itemName.includes('FROZEN') || itemName.includes('(Frozen)')
-      if (isFrozen && !itemName.includes('[FROZEN]')) {
-        itemName += ' [FROZEN]'
+      if (isFrozen && !itemName.includes(' frozen') && !itemName.includes(' Frozen') && !itemName.includes(' FROZEN')) {
+        itemName += ' frozen'
       }
       console.log('📄 Final itemName (ESC/POS):', itemName);
       commands.push(...encoder.encode(itemName))
