@@ -678,9 +678,9 @@ class ThermalPrinterService extends EventTarget {
       if (storeAddress) addWrappedLine(centerText(storeAddress), { size: 'small' })
       if (storePhone) addWrappedLine(centerText(`WA: ${storePhone}`), { size: 'small' })
     } else {
-      addWrappedLine(storeName.toUpperCase(), { align: 'C', bold: true })
-      if (storeAddress) addWrappedLine(storeAddress, { align: 'C' })
-      if (storePhone) addWrappedLine(`WA: ${storePhone}`, { align: 'C' })
+      addWrappedLine(storeName.toUpperCase(), { align: 'C', bold: true, size: 'small' })
+      if (storeAddress) addWrappedLine(storeAddress, { align: 'C', size: 'small' })
+      if (storePhone) addWrappedLine(`WA: ${storePhone}`, { align: 'C', size: 'small' })
     }
 
     t += divider
@@ -822,7 +822,7 @@ class ThermalPrinterService extends EventTarget {
     // Add store logo if available
     if (storeLogo) {
       try {
-        const logoCommands = await this.imageToEscPos(storeLogo, this.printerWidth === 58 ? 384 : 576)
+        const logoCommands = await this.imageToEscPos(storeLogo, this.printerWidth === 58 ? 200 : 300)
         // Center align logo
         commands.push(ESC, 0x61, 0x01)
         commands.push(...logoCommands)
@@ -834,31 +834,88 @@ class ThermalPrinterService extends EventTarget {
       }
     }
 
+    // Helper to wrap text for ESC/POS
+    const wrapTextEscPos = (text, maxWidth) => {
+      const sanitized = String(text ?? '').replace(/\s+/g, ' ').trim()
+      if (!sanitized) return []
+      
+      const words = sanitized.split(' ')
+      const lines = []
+      let current = ''
+      
+      for (const word of words) {
+        const candidate = current ? `${current} ${word}` : word
+        if (candidate.length <= maxWidth) {
+          current = candidate
+          continue
+        }
+        
+        if (current) lines.push(current)
+        
+        if (word.length <= maxWidth) {
+          current = word
+          continue
+        }
+        
+        for (let i = 0; i < word.length; i += maxWidth) {
+          const chunk = word.slice(i, i + maxWidth)
+          if (chunk.length === maxWidth) {
+            lines.push(chunk)
+          } else {
+            current = chunk
+          }
+        }
+      }
+      
+      if (current) lines.push(current)
+      return lines
+    }
+
+    const maxChars = this.printerWidth === 58 ? 32 : 48
+    const pad = (txt) => ' '.repeat(Math.max(0, Math.floor((maxChars - txt.length) / 2)))
+
     // Center everything in header
     if (this.printerWidth === 58) {
       commands.push(ESC, 0x61, 0x00) // Left align for manual padding
 
-      const pad = (txt) => ' '.repeat(Math.max(0, Math.floor((32 - txt.length) / 2)))
-
       // Store name (normal size, same as address)
       commands.push(ESC, 0x45, 0x01) // Bold
-      commands.push(...encoder.encode(pad(storeName) + storeName + '\n'))
+      wrapTextEscPos(storeName, maxChars).forEach(line => {
+        commands.push(...encoder.encode(pad(line) + line + '\n'))
+      })
       commands.push(ESC, 0x45, 0x00) // Reset bold
 
       // Address & WA
-      if (storeAddress) commands.push(...encoder.encode(pad(storeAddress) + storeAddress + '\n'))
+      if (storeAddress) {
+        wrapTextEscPos(storeAddress, maxChars).forEach(line => {
+          commands.push(...encoder.encode(pad(line) + line + '\n'))
+        })
+      }
       if (storePhone) {
         const waText = `WA: ${storePhone}`
-        commands.push(...encoder.encode(pad(waText) + waText + '\n'))
+        wrapTextEscPos(waText, maxChars).forEach(line => {
+          commands.push(...encoder.encode(pad(line) + line + '\n'))
+        })
       }
     } else {
       commands.push(ESC, 0x61, 0x01) // Center align
       commands.push(ESC, 0x45, 0x01) // Bold
-      commands.push(...encoder.encode(storeName + '\n'))
+      wrapTextEscPos(storeName, maxChars).forEach(line => {
+        commands.push(...encoder.encode(line + '\n'))
+      })
       commands.push(ESC, 0x45, 0x00) // Reset bold
 
-      if (storeAddress) commands.push(...encoder.encode(storeAddress + '\n'))
-      if (storePhone) commands.push(...encoder.encode(`WA: ${storePhone}\n`))
+      if (storeAddress) {
+        wrapTextEscPos(storeAddress, maxChars).forEach(line => {
+          commands.push(...encoder.encode(line + '\n'))
+        })
+      }
+      if (storePhone) {
+        const waText = `WA: ${storePhone}`
+        wrapTextEscPos(waText, maxChars).forEach(line => {
+          commands.push(...encoder.encode(line + '\n'))
+        })
+      }
     }
 
     // Separator line
