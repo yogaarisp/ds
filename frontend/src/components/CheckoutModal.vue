@@ -237,7 +237,8 @@ async function silentPrint(t) {
           name: item.product?.name || item.package_combination?.name || item.package?.name || 'Item',
           quantity: item.quantity,
           price: item.unit_price || item.subtotal / item.quantity,
-          subtotal: item.subtotal
+          subtotal: item.subtotal,
+          frozen: item.product?.is_frozen || item.package_combination?.is_frozen || item.package?.is_frozen || item.is_frozen
         })),
         subtotal: t.total + (t.discount || 0),
         discount: t.discount || 0,

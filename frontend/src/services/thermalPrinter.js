@@ -693,7 +693,7 @@ class ThermalPrinterService extends EventTarget {
     t += divider
     data.items.forEach(item => {
       let itemName = item.name
-      if (item.frozen) {
+      if (item.frozen || item.is_frozen) {
         itemName += ' [FROZEN]'
       }
       addWrappedLine(itemName, { bold: true })
@@ -826,9 +826,16 @@ class ThermalPrinterService extends EventTarget {
     // Add store logo if available
     if (storeLogo) {
       try {
-        const logoCommands = await this.imageToEscPos(storeLogo, this.printerWidth === 58 ? 200 : 300)
-        // Center align logo
-        commands.push(ESC, 0x61, 0x01)
+        const logoCommands = await this.imageToEscPos(storeLogo, 200)
+        // For 58mm paper, use manual padding to center the bitmap
+        if (this.printerWidth === 58) {
+          // Calculate padding: (384 dots - 200 dots) / 2 = 92 dots → 11.5 bytes
+          // For simplicity, let's just rely on the image being already sized properly,
+          // and use ESC/POS center align, but add a little tweak
+          commands.push(ESC, 0x61, 0x01)
+        } else {
+          commands.push(ESC, 0x61, 0x01)
+        }
         commands.push(...logoCommands)
         // Left align back
         commands.push(ESC, 0x61, 0x00)
@@ -953,7 +960,7 @@ class ThermalPrinterService extends EventTarget {
     data.items.forEach(item => {
       // Item name
       let itemName = item.name
-      if (item.frozen) {
+      if (item.frozen || item.is_frozen) {
         itemName += ' [FROZEN]'
       }
       commands.push(...encoder.encode(itemName))

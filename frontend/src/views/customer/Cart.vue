@@ -407,7 +407,8 @@ async function printReceipt(transactionData) {
         name: item.product_name || item.package_name || item.name,
         quantity: item.quantity,
         price: item.unit_price,
-        subtotal: item.subtotal
+        subtotal: item.subtotal,
+        frozen: item.is_frozen || item.product?.is_frozen || item.frozen
       })),
       subtotal: transactionData.total_amount,
       discount: transactionData.discount_amount || 0,
