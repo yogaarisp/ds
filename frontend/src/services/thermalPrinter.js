@@ -551,7 +551,7 @@ class ThermalPrinterService extends EventTarget {
         return true
       }
 
-      const buffer = this.generateReceiptBuffer(receiptData)
+      const buffer = await this.generateReceiptBuffer(receiptData)
       await this.sendData(buffer)
       console.log('Receipt printed successfully')
       return true
@@ -569,6 +569,7 @@ class ThermalPrinterService extends EventTarget {
     const storeName = data.storeName || settingsStore.storeName || 'DIMSUM SARANG'
     const storeAddress = data.storeAddress || settingsStore.settings.store_address || ''
     const storePhone = data.storePhone || settingsStore.settings.store_phone || ''
+    const storeLogo = settingsStore.storeLogo
 
     const charsPerLine = this.printerWidth === 58 ? 32 : 48
     const divider = '[C]' + '-'.repeat(charsPerLine) + '\n'
@@ -673,11 +674,11 @@ class ThermalPrinterService extends EventTarget {
     }
 
     if (isSmall) {
-      addWrappedLine(centerText(storeName), { bold: true })
+      addWrappedLine(centerText(storeName), { bold: true, size: 'small' })
       if (storeAddress) addWrappedLine(centerText(storeAddress), { size: 'small' })
       if (storePhone) addWrappedLine(centerText(`WA: ${storePhone}`), { size: 'small' })
     } else {
-      addWrappedLine(storeName.toUpperCase(), { align: 'C', bold: true, size: 'big' })
+      addWrappedLine(storeName.toUpperCase(), { align: 'C', bold: true })
       if (storeAddress) addWrappedLine(storeAddress, { align: 'C' })
       if (storePhone) addWrappedLine(`WA: ${storePhone}`, { align: 'C' })
     }
@@ -688,11 +689,6 @@ class ThermalPrinterService extends EventTarget {
     addWrappedLine(`Kasir: ${data.cashier || '-'}`)
     if (data.tableName) addWrappedLine(`Meja: ${data.tableName}`)
     if (data.customerName) addWrappedLine(`Customer: ${data.customerName}`)
-
-    if (data.queueNumber) {
-      t += divider
-      addWrappedLine(`NO. ANTRIAN: ${data.queueNumber}`, { align: 'C', bold: true, size: 'big' })
-    }
 
     t += divider
     data.items.forEach(item => {
@@ -708,7 +704,7 @@ class ThermalPrinterService extends EventTarget {
     addAlignedLine('Metode:', data.paymentMethod || 'Cash')
     t += '\n'
     addAlignedLine('Bayar:', this.formatCurrency(data.paid))
-    addAlignedLine('Kembali:', this.formatCurrency(data.change))
+    if (data.change > 0) addAlignedLine('Kembali:', this.formatCurrency(data.change))
     t += divider
 
     if (isSmall) {
@@ -725,7 +721,85 @@ class ThermalPrinterService extends EventTarget {
   /**
    * Generate ESC/POS buffer for receipt
    */
-  generateReceiptBuffer(data) {
+  /**
+   * Convert image URL to ESC/POS bitmap (simplified)
+   * Note: This requires the image to be loaded and converted to 1-bit black and white
+   */
+  async imageToEscPos(imageUrl, maxWidth = 384) {
+    return new Promise((resolve, reject) => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      
+      img.onload = () => {
+        // Resize image to fit printer width
+        const width = Math.min(img.width, maxWidth)
+        const height = Math.floor(img.height * (width / img.width))
+        canvas.width = width
+        canvas.height = height
+        
+        // Draw image in grayscale
+        ctx.drawImage(img, 0, 0, width, height)
+        
+        // Convert to 1-bit bitmap
+        const imageData = ctx.getImageData(0, 0, width, height)
+        const pixels = imageData.data
+        const bytesPerLine = Math.ceil(width / 8)
+        const bitmap = []
+        
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < bytesPerLine; x++) {
+            let byte = 0
+            for (let bit = 0; bit < 8; bit++) {
+              const px = x * 8 + bit
+              if (px < width) {
+                const i = (y * width + px) * 4
+                const r = pixels[i]
+                const g = pixels[i + 1]
+                const b = pixels[i + 2]
+                const a = pixels[i + 3]
+                // Convert to grayscale and threshold (invert for black on white)
+                const gray = (r + g + b) / 3
+                if (a > 128 && gray < 128) {
+                  byte |= (1 << (7 - bit))
+                }
+              }
+            }
+            bitmap.push(byte)
+          }
+        }
+        
+        // ESC/POS commands for bitmap
+        const commands = []
+        const ESC = 0x1B
+        const GS = 0x1D
+        
+        // Select bit-image mode (GS v 0)
+        commands.push(GS, 0x76, 0x30, 0x00)
+        
+        // xL xH yL yH (width and height in bytes)
+        const xL = bytesPerLine % 256
+        const xH = Math.floor(bytesPerLine / 256)
+        const yL = height % 256
+        const yH = Math.floor(height / 256)
+        commands.push(xL, xH, yL, yH)
+        
+        // Add bitmap data
+        commands.push(...bitmap)
+        
+        resolve(commands)
+      }
+      
+      img.onerror = (err) => {
+        reject(err)
+      }
+      
+      img.src = imageUrl
+    })
+  }
+
+  async generateReceiptBuffer(data) {
     const encoder = new TextEncoder()
     const ESC = 0x1B
     const GS = 0x1D
@@ -735,6 +809,7 @@ class ThermalPrinterService extends EventTarget {
     const storeName = data.storeName || settingsStore.storeName || 'DIMSUM SARANG'
     const storeAddress = data.storeAddress || settingsStore.settings.store_address || ''
     const storePhone = data.storePhone || settingsStore.settings.store_phone || ''
+    const storeLogo = settingsStore.storeLogo
 
     const commands = []
 
@@ -744,16 +819,31 @@ class ThermalPrinterService extends EventTarget {
     // Set character code table (Indonesia/International)
     commands.push(ESC, 0x74, 0x00)
 
+    // Add store logo if available
+    if (storeLogo) {
+      try {
+        const logoCommands = await this.imageToEscPos(storeLogo, this.printerWidth === 58 ? 384 : 576)
+        // Center align logo
+        commands.push(ESC, 0x61, 0x01)
+        commands.push(...logoCommands)
+        // Left align back
+        commands.push(ESC, 0x61, 0x00)
+        commands.push(0x0A, 0x0A)
+      } catch (err) {
+        console.error('Failed to load logo:', err)
+      }
+    }
+
     // Center everything in header
     if (this.printerWidth === 58) {
       commands.push(ESC, 0x61, 0x00) // Left align for manual padding
 
       const pad = (txt) => ' '.repeat(Math.max(0, Math.floor((32 - txt.length) / 2)))
 
-      // Store name
-      commands.push(ESC, 0x45, 0x01, GS, 0x21, 0x01) // Bold + Double Height
+      // Store name (normal size, same as address)
+      commands.push(ESC, 0x45, 0x01) // Bold
       commands.push(...encoder.encode(pad(storeName) + storeName + '\n'))
-      commands.push(GS, 0x21, 0x00, ESC, 0x45, 0x00) // Reset
+      commands.push(ESC, 0x45, 0x00) // Reset bold
 
       // Address & WA
       if (storeAddress) commands.push(...encoder.encode(pad(storeAddress) + storeAddress + '\n'))
@@ -763,9 +853,9 @@ class ThermalPrinterService extends EventTarget {
       }
     } else {
       commands.push(ESC, 0x61, 0x01) // Center align
-      commands.push(ESC, 0x45, 0x01, GS, 0x21, 0x11) // Bold + Double Size
+      commands.push(ESC, 0x45, 0x01) // Bold
       commands.push(...encoder.encode(storeName + '\n'))
-      commands.push(GS, 0x21, 0x00, ESC, 0x45, 0x00)
+      commands.push(ESC, 0x45, 0x00) // Reset bold
 
       if (storeAddress) commands.push(...encoder.encode(storeAddress + '\n'))
       if (storePhone) commands.push(...encoder.encode(`WA: ${storePhone}\n`))
@@ -792,17 +882,6 @@ class ThermalPrinterService extends EventTarget {
     if (data.customerName) {
       commands.push(...encoder.encode(`Customer: ${data.customerName}`))
       commands.push(0x0A)
-    }
-
-    // Queue Number
-    if (data.queueNumber) {
-      commands.push(...encoder.encode('-'.repeat(this.printerWidth === 58 ? 32 : 48)))
-      commands.push(0x0A)
-      commands.push(ESC, 0x61, 0x01) // Center
-      commands.push(GS, 0x21, 0x11) // Big font
-      commands.push(...encoder.encode(`NO. ANTRIAN: ${data.queueNumber}\n`))
-      commands.push(GS, 0x21, 0x00) // Reset font
-      commands.push(ESC, 0x61, 0x00) // Left align
     }
 
     // Separator
@@ -848,7 +927,9 @@ class ThermalPrinterService extends EventTarget {
     // Payment info
     commands.push(0x0A)
     this.addLine(commands, encoder, 'Bayar:', this.formatCurrency(data.paid))
-    this.addLine(commands, encoder, 'Kembali:', this.formatCurrency(data.change))
+    if (data.change > 0) {
+      this.addLine(commands, encoder, 'Kembali:', this.formatCurrency(data.change))
+    }
 
     // Footer
     commands.push(0x0A)
