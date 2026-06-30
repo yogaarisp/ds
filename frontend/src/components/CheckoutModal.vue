@@ -197,6 +197,15 @@ function formatPrice(price) {
   return new Intl.NumberFormat('id-ID').format(price)
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 function formatDate(date) {
   return new Date(date).toLocaleDateString('id-ID', {
     day: 'numeric',
@@ -251,53 +260,200 @@ async function silentPrint(t) {
     const iframe = document.createElement('iframe')
     iframe.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:0;height:0;border:none;'
     document.body.appendChild(iframe)
-    
-    // Calculate width: 58mm ≈ 300px, 80mm ≈ 420px
-    const width = printerWidth.value === '80' ? 420 : 300
+
+    const widthMm = printerWidth.value === '80' ? 80 : 58
+    const contentWidthMm = widthMm === 80 ? 74 : 52
+    const baseFontSize = widthMm === 80 ? '12px' : '11px'
+    const storeNameFontSize = widthMm === 80 ? '20px' : '17px'
+    const queueFontSize = widthMm === 80 ? '22px' : '18px'
+    const isAndroidBrowser = /Android/i.test(navigator.userAgent)
     const doc = iframe.contentWindow.document
-    const storeName = settingsStore.storeName || 'DIMSUM SARANG'
-    const storeAddress = settingsStore.settings.store_address || ''
-    const storePhone = settingsStore.settings.store_phone || ''
-    const customerName = t.customer?.name || 'Umum'
+    const storeName = escapeHtml(settingsStore.storeName || 'DIMSUM SARANG')
+    const storeAddress = escapeHtml(settingsStore.settings.store_address || '')
+    const storePhone = escapeHtml(settingsStore.settings.store_phone || '')
+    const customerName = escapeHtml(t.customer?.name || t.customer_name || 'Umum')
+    const invoiceNumber = escapeHtml(t.invoice_number || '-')
+    const formattedDate = escapeHtml(formatDate(t.created_at))
+    const queueNumber = escapeHtml(t.queue_number || '-')
+    const paymentMethodName = escapeHtml(t.payment_method?.name || 'Cash')
+    const totalLabel = escapeHtml(formatPrice(t.total || 0))
+    const paidLabel = escapeHtml(formatPrice(t.paid_amount || 0))
+    const changeLabel = escapeHtml(formatPrice(t.change_amount || 0))
 
     const itemsHtml = t.items.map(item => {
-      const name = item.product?.name || item.package_combination?.name || item.package?.name || 'Item'
-      return `<div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>${item.quantity}x ${name}</span><span>${formatPrice(item.subtotal)}</span></div>`
+      const itemName = escapeHtml(item.product?.name || item.package_combination?.name || item.package?.name || 'Item')
+      const qty = escapeHtml(item.quantity || 0)
+      const subtotal = escapeHtml(formatPrice(item.subtotal || 0))
+      const unitPrice = escapeHtml(formatPrice(item.unit_price || (item.quantity ? item.subtotal / item.quantity : 0) || 0))
+
+      return `
+        <tr>
+          <td class="item-name">${itemName}</td>
+        </tr>
+        <tr>
+          <td class="item-meta">${qty} x Rp ${unitPrice}</td>
+          <td class="item-subtotal">Rp ${subtotal}</td>
+        </tr>
+      `
     }).join('')
 
     doc.open()
-    doc.write(`<html><head><title>Receipt</title><style>
-      @page{margin:0;size:${width}px auto;}
-      body{font-family:'Courier New',monospace;font-size:${width === 420 ? '14px' : '12px'};width:${width}px;margin:0 auto;padding:10px;}
-      .header{text-align:center;margin-bottom:8px;border-bottom:1px dashed #000;padding-bottom:8px;}
-      .footer{text-align:center;margin-top:8px;border-top:1px dashed #000;padding-top:8px;}
-      .total{margin-top:8px;border-top:1px dashed #000;padding-top:5px;}
-      .row{display:flex;justify-content:space-between;}
-      .bold{font-weight:bold;}
-      .store-name{font-size:${width === 420 ? '22px' : '18px'};font-weight:bold;margin-bottom:2px;}
-      .store-info{font-size:${width === 420 ? '12px' : '10px'};margin-bottom:2px;}
-    </style></head><body>
-      <div class="header">
-        <div class="store-name">${storeName}</div>
-        <div class="store-info">${storeAddress}</div>
-        ${storePhone ? `<div class="store-info">WA: ${storePhone}</div>` : ''}
-        <div style="border-bottom:1px dashed #000;margin:5px 0;"></div>
-        <div style="text-align:center;font-size:18px;font-weight:bold;margin:5px 0;">NO. ANTRIAN: ${t.queue_number || '-'}</div>
-        <div style="border-bottom:1px dashed #000;margin:5px 0;"></div>
-        <div style="text-align:left;"><div>Inv: ${t.invoice_number}</div><div>Tgl: ${formatDate(t.created_at)}</div><div>Pelanggan: ${customerName}</div></div>
-      </div>
-      <div>${itemsHtml}</div>
-      <div class="total">
-        <div class="row"><span>Total</span><span class="bold">Rp ${formatPrice(t.total)}</span></div>
-        <div class="row" style="margin-top:5px;font-style:italic;"><span>Metode</span><span>${t.payment_method?.name || 'Cash'}</span></div>
-        ${t.paid_amount > 0 ? `<div class="row"><span>Bayar</span><span>Rp ${formatPrice(t.paid_amount)}</span></div>
-        <div class="row"><span>Kembali</span><span>Rp ${formatPrice(t.change_amount)}</span></div>` : ''}
-      </div>
-      <div class="footer">Terima Kasih<br>Silakan Datang Kembali</div>
-    </body></html>`)
+    doc.write(`<!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Receipt</title>
+        <style>
+          @page {
+            size: ${widthMm}mm auto;
+            margin: 0;
+          }
+          html, body {
+            margin: 0;
+            padding: 0;
+            width: ${widthMm}mm;
+            background: #fff;
+            color: #000;
+            font-family: 'Courier New', monospace;
+            font-size: ${baseFontSize};
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          * {
+            box-sizing: border-box;
+          }
+          body {
+            padding: 3mm;
+          }
+          .receipt {
+            width: ${contentWidthMm}mm;
+            margin: 0 auto;
+          }
+          .center {
+            text-align: center;
+          }
+          .left {
+            text-align: left;
+          }
+          .divider {
+            border-top: 1px dashed #000;
+            margin: 2.5mm 0;
+          }
+          .store-name {
+            font-size: ${storeNameFontSize};
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 1mm;
+            word-break: break-word;
+          }
+          .store-info {
+            font-size: ${baseFontSize};
+            line-height: 1.35;
+            word-break: break-word;
+          }
+          .queue-number {
+            font-size: ${queueFontSize};
+            font-weight: 700;
+            line-height: 1.2;
+            word-break: break-word;
+          }
+          .info-line,
+          .summary-line {
+            width: 100%;
+            border-collapse: collapse;
+          }
+          .info-line td,
+          .summary-line td {
+            padding: 0.5mm 0;
+            vertical-align: top;
+            word-break: break-word;
+          }
+          .summary-line td:last-child {
+            text-align: right;
+            padding-left: 2mm;
+            white-space: nowrap;
+          }
+          .items-table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+          .items-table td {
+            padding: 0;
+            vertical-align: top;
+          }
+          .item-name {
+            padding-top: 1mm;
+            font-weight: 700;
+            word-break: break-word;
+            white-space: normal;
+          }
+          .item-meta {
+            padding: 0.5mm 0 1mm;
+            white-space: normal;
+            word-break: break-word;
+          }
+          .item-subtotal {
+            padding: 0.5mm 0 1mm 2mm;
+            text-align: right;
+            white-space: nowrap;
+          }
+          .footer {
+            text-align: center;
+            line-height: 1.45;
+            padding-top: 1mm;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="receipt">
+          <div class="center">
+            <div class="store-name">${storeName}</div>
+            ${storeAddress ? `<div class="store-info">${storeAddress}</div>` : ''}
+            ${storePhone ? `<div class="store-info">WA: ${storePhone}</div>` : ''}
+          </div>
+
+          <div class="divider"></div>
+          <div class="center queue-number">NO. ANTRIAN: ${queueNumber}</div>
+          <div class="divider"></div>
+
+          <table class="info-line">
+            <tr><td>Inv: ${invoiceNumber}</td></tr>
+            <tr><td>Tgl: ${formattedDate}</td></tr>
+            <tr><td>Pelanggan: ${customerName}</td></tr>
+          </table>
+
+          <div class="divider"></div>
+          <table class="items-table">
+            <tbody>${itemsHtml}</tbody>
+          </table>
+
+          <div class="divider"></div>
+          <table class="summary-line">
+            <tr><td>Total</td><td><strong>Rp ${totalLabel}</strong></td></tr>
+            <tr><td>Metode</td><td>${paymentMethodName}</td></tr>
+            ${t.paid_amount > 0 ? `<tr><td>Bayar</td><td>Rp ${paidLabel}</td></tr>
+            <tr><td>Kembali</td><td>Rp ${changeLabel}</td></tr>` : ''}
+          </table>
+
+          <div class="divider"></div>
+          <div class="footer">Terima Kasih<br>Silakan Datang Kembali</div>
+        </div>
+      </body>
+      </html>`)
     doc.close()
 
-    iframe.onload = function() {
+    iframe.onload = async function() {
+      const printDelay = isAndroidBrowser ? 900 : 350
+
+      try {
+        if (doc.fonts?.ready) {
+          await doc.fonts.ready
+        }
+      } catch (e) {
+        // Ignore font readiness issues and continue to print.
+      }
+
       setTimeout(() => {
         try {
           iframe.contentWindow.focus()
@@ -307,8 +463,8 @@ async function silentPrint(t) {
         }
         setTimeout(() => {
           try { document.body.removeChild(iframe) } catch(e) {}
-        }, 2000)
-      }, 300)
+        }, 5000)
+      }, printDelay)
     }
   } catch (err) {
     console.warn('⚠️ Print skipped - no printer available:', err)
