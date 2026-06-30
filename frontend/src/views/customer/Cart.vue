@@ -403,13 +403,33 @@ async function printReceipt(transactionData) {
       cashier: authStore.user?.name || 'Guest',
       tableName: cartStore.tableName || transactionData.table_name,
       customerName: transactionData.customer_name || guestName.value,
-      items: transactionData.items.map(item => ({
-        name: item.product_name || item.package_name || item.name,
-        quantity: item.quantity,
-        price: item.unit_price,
-        subtotal: item.subtotal,
-        frozen: item.is_frozen || item.product?.is_frozen || item.frozen
-      })),
+      items: transactionData.items.map(item => {
+        // Check ALL possible places for frozen status
+        const isFrozen = 
+          item.is_frozen || 
+          item.frozen ||
+          (item.notes && item.notes.includes('Frozen')) ||
+          (item.product_name && item.product_name.includes('Frozen')) ||
+          (item.package_name && item.package_name.includes('Frozen')) ||
+          (item.name && item.name.includes('Frozen'));
+        
+        const itemName = item.product_name || item.package_name || item.name;
+          
+        console.log('🧾 Customer cart item:', {
+          item,
+          itemName,
+          isFrozen
+        });
+          
+        return {
+          name: itemName,
+          quantity: item.quantity,
+          price: item.unit_price,
+          subtotal: item.subtotal,
+          frozen: isFrozen,
+          is_frozen: isFrozen
+        }
+      }),
       subtotal: transactionData.total_amount,
       discount: transactionData.discount_amount || 0,
       tax: transactionData.tax_amount || 0,

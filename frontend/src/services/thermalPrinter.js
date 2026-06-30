@@ -543,9 +543,11 @@ class ThermalPrinterService extends EventTarget {
    * Print receipt
    */
   async printReceipt(receiptData) {
+    console.log('🖨️ Thermal printer receiving receiptData:', receiptData);
     try {
       if (this.isAndroidApp() && this.type === 'native') {
         const text = this.generateNativeFormattedText(receiptData)
+        console.log('📄 Native formatted text:', text);
         const result = window.AndroidInterface.printFormattedText(text)
         if (result !== 'SUCCESS') throw new Error(result)
         return true
@@ -692,11 +694,20 @@ class ThermalPrinterService extends EventTarget {
 
     t += divider
     data.items.forEach(item => {
+      console.log('📝 Native format item:', { 
+        item,
+        name: item.name,
+        frozen: item.frozen, 
+        is_frozen: item.is_frozen,
+        name_has_frozen: item.name.includes('FROZEN'),
+        name_has_parentheses_frozen: item.name.includes('(Frozen)')
+      });
       let itemName = item.name
       const isFrozen = item.frozen || item.is_frozen || itemName.includes('FROZEN') || itemName.includes('(Frozen)')
       if (isFrozen && !itemName.includes('[FROZEN]')) {
         itemName += ' [FROZEN]'
       }
+      console.log('📝 Final itemName (native):', itemName);
       addWrappedLine(itemName, { bold: true })
       addAlignedLine(`${item.quantity} x ${this.formatCurrency(item.price)}`, this.formatCurrency(item.subtotal))
     })
@@ -959,12 +970,21 @@ class ThermalPrinterService extends EventTarget {
 
     // Items
     data.items.forEach(item => {
+      console.log('📄 ESC/POS item:', { 
+        item,
+        name: item.name,
+        frozen: item.frozen, 
+        is_frozen: item.is_frozen,
+        name_has_frozen: item.name.includes('FROZEN'),
+        name_has_parentheses_frozen: item.name.includes('(Frozen)')
+      });
       // Item name
       let itemName = item.name
       const isFrozen = item.frozen || item.is_frozen || itemName.includes('FROZEN') || itemName.includes('(Frozen)')
       if (isFrozen && !itemName.includes('[FROZEN]')) {
         itemName += ' [FROZEN]'
       }
+      console.log('📄 Final itemName (ESC/POS):', itemName);
       commands.push(...encoder.encode(itemName))
       commands.push(0x0A)
 

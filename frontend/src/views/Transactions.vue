@@ -315,13 +315,39 @@ function printReceipt() {
         cashier: t.user?.name || 'Kasir',
         customerName: t.customer?.name || t.customer_name || 'Umum',
         tableName: t.table?.name || '',
-        items: t.items.map(item => ({
-          name: item.product?.name || item.package_combination?.name || item.package?.name || 'Item',
-          quantity: item.quantity,
-          price: item.unit_price || item.subtotal / item.quantity,
-          subtotal: item.subtotal,
-          frozen: item.product?.is_frozen || item.package_combination?.is_frozen || item.package?.is_frozen || item.is_frozen
-        })),
+        items: t.items.map(item => {
+          // Check ALL possible places for frozen status
+          const isFrozen = 
+            item.product?.is_frozen || 
+            item.package_combination?.is_frozen || 
+            item.package?.is_frozen || 
+            item.is_frozen || 
+            item.frozen ||
+            (item.notes && item.notes.includes('Frozen')) ||
+            (item.product?.name && item.product.name.includes('Frozen')) ||
+            (item.package_combination?.name && item.package_combination.name.includes('Frozen')) ||
+            (item.package?.name && item.package.name.includes('Frozen'));
+          
+          const itemName = item.product?.name || item.package_combination?.name || item.package?.name || 'Item';
+          
+          console.log('📜 Transaction item:', {
+            item,
+            product: item.product,
+            package: item.package,
+            combo: item.package_combination,
+            itemName,
+            isFrozen
+          });
+          
+          return {
+            name: itemName,
+            quantity: item.quantity,
+            price: item.unit_price || item.subtotal / item.quantity,
+            subtotal: item.subtotal,
+            frozen: isFrozen,
+            is_frozen: isFrozen
+          }
+        }),
         subtotal: t.total,
         discount: t.discount || 0,
         tax: 0,
@@ -330,6 +356,7 @@ function printReceipt() {
         change: t.change_amount || 0,
         paymentMethod: t.payment_method?.name || 'Cash'
       }
+      console.log('📄 Full receiptData:', receiptData);
       thermalPrinter.printReceipt(receiptData)
       return
     } catch (err) {
