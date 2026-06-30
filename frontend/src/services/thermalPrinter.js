@@ -692,7 +692,11 @@ class ThermalPrinterService extends EventTarget {
 
     t += divider
     data.items.forEach(item => {
-      addWrappedLine(item.name, { bold: true })
+      let itemName = item.name
+      if (item.frozen) {
+        itemName += ' [FROZEN]'
+      }
+      addWrappedLine(itemName, { bold: true })
       addAlignedLine(`${item.quantity} x ${this.formatCurrency(item.price)}`, this.formatCurrency(item.subtotal))
     })
 
@@ -828,7 +832,7 @@ class ThermalPrinterService extends EventTarget {
         commands.push(...logoCommands)
         // Left align back
         commands.push(ESC, 0x61, 0x00)
-        commands.push(0x0A, 0x0A)
+        commands.push(0x0A)
       } catch (err) {
         console.error('Failed to load logo:', err)
       }
@@ -948,7 +952,11 @@ class ThermalPrinterService extends EventTarget {
     // Items
     data.items.forEach(item => {
       // Item name
-      commands.push(...encoder.encode(item.name))
+      let itemName = item.name
+      if (item.frozen) {
+        itemName += ' [FROZEN]'
+      }
+      commands.push(...encoder.encode(itemName))
       commands.push(0x0A)
 
       // Quantity x Price = Subtotal
