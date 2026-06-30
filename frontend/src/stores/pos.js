@@ -209,6 +209,9 @@ export const usePosStore = defineStore('pos', () => {
           cartItem.name = item.product?.name || 'Unknown Product'
           cartItem.image = item.product?.image
           cartItem.is_frozen = item.product?.is_frozen || false
+          if (cartItem.is_frozen && !cartItem.name.includes('(Frozen)')) {
+            cartItem.name += ' (Frozen)'
+          }
         } else {
           cartItem.package_id = item.package_id
           cartItem.package_combination_id = item.package_combination_id
@@ -291,6 +294,9 @@ export const usePosStore = defineStore('pos', () => {
           cartItem.name = item.product?.name || 'Unknown Product'
           cartItem.image = item.product?.image
           cartItem.is_frozen = item.product?.is_frozen || false
+          if (cartItem.is_frozen && !cartItem.name.includes('(Frozen)')) {
+            cartItem.name += ' (Frozen)'
+          }
         } else {
           cartItem.package_id = item.package_id
           cartItem.package_combination_id = item.package_combination_id
@@ -364,6 +370,11 @@ export const usePosStore = defineStore('pos', () => {
 
     const price = product.final_price || product.base_price
     const qty = parseInt(quantity) || 1
+    const isFrozen = product.is_frozen || false
+    let productName = product.name
+    if (isFrozen && !productName.includes('(Frozen)')) {
+      productName += ' (Frozen)'
+    }
 
     if (existingIndex >= 0) {
       cart.value[existingIndex].quantity += qty
@@ -373,12 +384,12 @@ export const usePosStore = defineStore('pos', () => {
       cart.value.push({
         type: 'product',
         product_id: product.id,
-        name: product.name,
+        name: productName,
         image: product.image,
         unit_price: price,
         quantity: qty,
         subtotal: price * qty,
-        is_frozen: product.is_frozen || false
+        is_frozen: isFrozen
       })
       console.log('Added new item to cart')
     }
