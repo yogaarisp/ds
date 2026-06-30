@@ -703,8 +703,10 @@ class ThermalPrinterService extends EventTarget {
         name_has_parentheses_frozen: item.name.includes('(Frozen)')
       });
       let itemName = item.name
-      const isFrozen = item.frozen || item.is_frozen || itemName.includes('FROZEN') || itemName.includes('(Frozen)')
-      if (isFrozen && !itemName.includes(' frozen') && !itemName.includes(' Frozen') && !itemName.includes(' FROZEN')) {
+      // Clean any existing frozen markers first
+      itemName = itemName.replace(/\s*\[FROZEN\]/gi, '').replace(/\s*\(FROZEN\)/gi, '').replace(/\s*frozen\b/gi, '').trim();
+      const isFrozen = item.frozen || item.is_frozen || item.name.includes('FROZEN') || item.name.includes('(Frozen)')
+      if (isFrozen) {
         itemName += ' frozen'
       }
       console.log('📝 Final itemName (native):', itemName);
@@ -980,8 +982,10 @@ class ThermalPrinterService extends EventTarget {
       });
       // Item name
       let itemName = item.name
-      const isFrozen = item.frozen || item.is_frozen || itemName.includes('FROZEN') || itemName.includes('(Frozen)')
-      if (isFrozen && !itemName.includes(' frozen') && !itemName.includes(' Frozen') && !itemName.includes(' FROZEN')) {
+      // Clean any existing frozen markers first
+      itemName = itemName.replace(/\s*\[FROZEN\]/gi, '').replace(/\s*\(FROZEN\)/gi, '').replace(/\s*frozen\b/gi, '').trim();
+      const isFrozen = item.frozen || item.is_frozen || item.name.includes('FROZEN') || item.name.includes('(Frozen)')
+      if (isFrozen) {
         itemName += ' frozen'
       }
       console.log('📄 Final itemName (ESC/POS):', itemName);
