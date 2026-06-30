@@ -730,7 +730,7 @@ class ThermalPrinterService extends EventTarget {
    * Convert image URL to ESC/POS bitmap (simplified)
    * Note: This requires the image to be loaded and converted to 1-bit black and white
    */
-  async imageToEscPos(imageUrl, maxWidth = 384) {
+  async imageToEscPos(imageUrl, maxWidth = 384, printerWidth = 58) {
     return new Promise((resolve, reject) => {
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d')
@@ -739,18 +739,29 @@ class ThermalPrinterService extends EventTarget {
       
       img.onload = () => {
         // Resize image to fit printer width
-        const width = Math.min(img.width, maxWidth)
-        const height = Math.floor(img.height * (width / img.width))
-        canvas.width = width
+        let width = Math.min(img.width, maxWidth)
+        let height = Math.floor(img.height * (width / img.width))
+        
+        // Determine target width based on printer
+        const targetWidth = printerWidth === 58 ? 384 : 576
+        // Calculate padding to center the image
+        const paddingLeft = Math.floor((targetWidth - width) / 2)
+        const adjustedWidth = targetWidth
+        
+        canvas.width = adjustedWidth
         canvas.height = height
         
-        // Draw image in grayscale
-        ctx.drawImage(img, 0, 0, width, height)
+        // Fill with white first
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fillRect(0, 0, adjustedWidth, height)
+        
+        // Draw image in the center
+        ctx.drawImage(img, paddingLeft, 0, width, height)
         
         // Convert to 1-bit bitmap
-        const imageData = ctx.getImageData(0, 0, width, height)
+        const imageData = ctx.getImageData(0, 0, adjustedWidth, height)
         const pixels = imageData.data
-        const bytesPerLine = Math.ceil(width / 8)
+        const bytesPerLine = Math.ceil(adjustedWidth / 8)
         const bitmap = []
         
         for (let y = 0; y < height; y++) {
@@ -758,8 +769,8 @@ class ThermalPrinterService extends EventTarget {
             let byte = 0
             for (let bit = 0; bit < 8; bit++) {
               const px = x * 8 + bit
-              if (px < width) {
-                const i = (y * width + px) * 4
+              if (px < adjustedWidth) {
+                const i = (y * adjustedWidth + px) * 4
                 const r = pixels[i]
                 const g = pixels[i + 1]
                 const b = pixels[i + 2]
@@ -827,19 +838,8 @@ class ThermalPrinterService extends EventTarget {
     // Add store logo if available
     if (storeLogo) {
       try {
-        const logoCommands = await this.imageToEscPos(storeLogo, 200)
-        // For 58mm paper, use manual padding to center the bitmap
-        if (this.printerWidth === 58) {
-          // Calculate padding: (384 dots - 200 dots) / 2 = 92 dots → 11.5 bytes
-          // For simplicity, let's just rely on the image being already sized properly,
-          // and use ESC/POS center align, but add a little tweak
-          commands.push(ESC, 0x61, 0x01)
-        } else {
-          commands.push(ESC, 0x61, 0x01)
-        }
+        const logoCommands = await this.imageToEscPos(storeLogo, 200, this.printerWidth)
         commands.push(...logoCommands)
-        // Left align back
-        commands.push(ESC, 0x61, 0x00)
         commands.push(0x0A)
       } catch (err) {
         console.error('Failed to load logo:', err)
