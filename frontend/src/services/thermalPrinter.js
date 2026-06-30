@@ -693,7 +693,8 @@ class ThermalPrinterService extends EventTarget {
     t += divider
     data.items.forEach(item => {
       let itemName = item.name
-      if (item.frozen || item.is_frozen) {
+      const isFrozen = item.frozen || item.is_frozen || itemName.includes('FROZEN') || itemName.includes('(Frozen)')
+      if (isFrozen && !itemName.includes('[FROZEN]')) {
         itemName += ' [FROZEN]'
       }
       addWrappedLine(itemName, { bold: true })
@@ -960,7 +961,8 @@ class ThermalPrinterService extends EventTarget {
     data.items.forEach(item => {
       // Item name
       let itemName = item.name
-      if (item.frozen || item.is_frozen) {
+      const isFrozen = item.frozen || item.is_frozen || itemName.includes('FROZEN') || itemName.includes('(Frozen)')
+      if (isFrozen && !itemName.includes('[FROZEN]')) {
         itemName += ' [FROZEN]'
       }
       commands.push(...encoder.encode(itemName))

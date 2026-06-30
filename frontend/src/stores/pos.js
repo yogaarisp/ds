@@ -208,10 +208,11 @@ export const usePosStore = defineStore('pos', () => {
           cartItem.product_id = item.product_id
           cartItem.name = item.product?.name || 'Unknown Product'
           cartItem.image = item.product?.image
+          cartItem.is_frozen = item.product?.is_frozen || false
         } else {
           cartItem.package_id = item.package_id
           cartItem.package_combination_id = item.package_combination_id
-          cartItem.is_frozen = item.notes === 'Frozen'
+          cartItem.is_frozen = item.notes === 'Frozen' || item.package_combination?.is_frozen || false
           cartItem.name = (item.package_combination?.name || item.package?.name || 'Unknown Package')
           if (cartItem.is_frozen && !cartItem.name.includes('(Frozen)')) {
             cartItem.name += ' (Frozen)'
@@ -286,19 +287,20 @@ export const usePosStore = defineStore('pos', () => {
       }
 
       if (cartItem.type === 'product') {
-        cartItem.product_id = item.product_id
-        cartItem.name = item.product?.name || 'Unknown Product'
-        cartItem.image = item.product?.image
-      } else {
-        cartItem.package_id = item.package_id
-        cartItem.package_combination_id = item.package_combination_id
-        cartItem.is_frozen = item.notes === 'Frozen'
-        cartItem.name = (item.package_combination?.name || item.package?.name || 'Unknown Package')
-        if (cartItem.is_frozen && !cartItem.name.includes('(Frozen)')) {
-          cartItem.name += ' (Frozen)'
+          cartItem.product_id = item.product_id
+          cartItem.name = item.product?.name || 'Unknown Product'
+          cartItem.image = item.product?.image
+          cartItem.is_frozen = item.product?.is_frozen || false
+        } else {
+          cartItem.package_id = item.package_id
+          cartItem.package_combination_id = item.package_combination_id
+          cartItem.is_frozen = item.notes === 'Frozen' || item.package_combination?.is_frozen || false
+          cartItem.name = (item.package_combination?.name || item.package?.name || 'Unknown Package')
+          if (cartItem.is_frozen && !cartItem.name.includes('(Frozen)')) {
+            cartItem.name += ' (Frozen)'
+          }
+          cartItem.image = item.package_combination?.image || item.package?.image
         }
-        cartItem.image = item.package_combination?.image || item.package?.image
-      }
 
       cart.value.push(cartItem)
     })
@@ -376,6 +378,7 @@ export const usePosStore = defineStore('pos', () => {
         unit_price: price,
         quantity: qty,
         subtotal: price * qty,
+        is_frozen: product.is_frozen || false
       })
       console.log('Added new item to cart')
     }
