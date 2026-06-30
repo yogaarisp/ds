@@ -57,6 +57,74 @@ class ThermalPrinterService extends EventTarget {
   }
 
   /**
+   * Detect Android browser using Web Bluetooth (not the native APK bridge)
+   */
+  isAndroidWebBluetooth() {
+    return !this.isAndroidApp() && /Android/i.test(navigator.userAgent || '')
+  }
+
+  /**
+   * Build safer write chunks for BLE printers.
+   * Android browsers are more reliable when we keep chunks small
+   * and prefer splitting around line feeds when possible.
+   */
+  buildWriteChunks(data, chunkSize, preferLineBreak = false) {
+    const chunks = []
+    let cursor = 0
+
+    while (cursor < data.length) {
+      let end = Math.min(cursor + chunkSize, data.length)
+
+      if (preferLineBreak && end < data.length) {
+        for (let i = end; i > cursor; i--) {
+          if (data[i - 1] === 0x0A) {
+            end = i
+            break
+          }
+        }
+      }
+
+      // Guard against zero-length chunks when no line break is found.
+      if (end <= cursor) {
+        end = Math.min(cursor + chunkSize, data.length)
+      }
+
+      chunks.push(data.slice(cursor, end))
+      cursor = end
+    }
+
+    return chunks
+  }
+
+  /**
+   * Use the safest available write API for the current characteristic.
+   */
+  async writeChunk(chunk, preferResponse = false) {
+    const characteristic = this.characteristic
+    if (!characteristic) {
+      throw new Error('Printer characteristic not available')
+    }
+
+    if (preferResponse && characteristic.properties?.write && typeof characteristic.writeValueWithResponse === 'function') {
+      return characteristic.writeValueWithResponse(chunk)
+    }
+
+    if (!preferResponse && characteristic.properties?.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
+      return characteristic.writeValueWithoutResponse(chunk)
+    }
+
+    if (characteristic.properties?.write && typeof characteristic.writeValueWithResponse === 'function') {
+      return characteristic.writeValueWithResponse(chunk)
+    }
+
+    if (characteristic.properties?.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
+      return characteristic.writeValueWithoutResponse(chunk)
+    }
+
+    return characteristic.writeValue(chunk)
+  }
+
+  /**
    * Universal Scan: Handles both Native (Android) and Web (Browser)
    */
   async scan() {
@@ -444,13 +512,26 @@ class ThermalPrinterService extends EventTarget {
     }
 
     try {
-      // Split data into chunks (max 512 bytes per write)
-      const chunkSize = 512
-      for (let i = 0; i < data.length; i += chunkSize) {
-        const chunk = data.slice(i, i + chunkSize)
-        await this.characteristic.writeValue(chunk)
-        // Small delay between chunks
-        await new Promise(resolve => setTimeout(resolve, 50))
+      const isAndroidWeb = this.isAndroidWebBluetooth()
+      const chunkSize = isAndroidWeb ? 96 : 512
+      const delayMs = isAndroidWeb ? 180 : 50
+      const initialDelayMs = isAndroidWeb ? 250 : 0
+      const finalDelayMs = isAndroidWeb ? 300 : 0
+      const preferLineBreak = isAndroidWeb
+      const preferResponse = isAndroidWeb
+      const chunks = this.buildWriteChunks(data, chunkSize, preferLineBreak)
+
+      if (initialDelayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, initialDelayMs))
+      }
+
+      for (const chunk of chunks) {
+        await this.writeChunk(chunk, preferResponse)
+        await new Promise(resolve => setTimeout(resolve, delayMs))
+      }
+
+      if (finalDelayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, finalDelayMs))
       }
     } catch (error) {
       console.error('Failed to send data:', error)
@@ -489,62 +570,153 @@ class ThermalPrinterService extends EventTarget {
     const storeAddress = data.storeAddress || settingsStore.settings.store_address || ''
     const storePhone = data.storePhone || settingsStore.settings.store_phone || ''
 
-    const divider = '[C]' + '-'.repeat(this.printerWidth === 58 ? 32 : 48) + '\n'
-    let t = ""
-
+    const charsPerLine = this.printerWidth === 58 ? 32 : 48
+    const divider = '[C]' + '-'.repeat(charsPerLine) + '\n'
     const isSmall = this.printerWidth === 58
+    let t = ''
+
+    const sanitize = (value) => String(value ?? '')
+      .replace(/\s+/g, ' ')
+      .replace(/[<>[\]]/g, '')
+      .trim()
+
+    const centerText = (value) => {
+      const text = sanitize(value)
+      if (!text) return ''
+      const leftPad = Math.max(0, Math.floor((charsPerLine - text.length) / 2))
+      return ' '.repeat(leftPad) + text
+    }
+
+    const wrapText = (value, maxWidth = charsPerLine) => {
+      const text = sanitize(value)
+      if (!text) return []
+
+      const words = text.split(' ')
+      const lines = []
+      let current = ''
+
+      for (const word of words) {
+        const candidate = current ? `${current} ${word}` : word
+        if (candidate.length <= maxWidth) {
+          current = candidate
+          continue
+        }
+
+        if (current) lines.push(current)
+
+        if (word.length <= maxWidth) {
+          current = word
+          continue
+        }
+
+        for (let i = 0; i < word.length; i += maxWidth) {
+          const chunk = word.slice(i, i + maxWidth)
+          if (chunk.length === maxWidth) {
+            lines.push(chunk)
+          } else {
+            current = chunk
+          }
+        }
+      }
+
+      if (current) lines.push(current)
+      return lines
+    }
+
+    const addWrappedLine = (value, {
+      align = 'L',
+      bold = false,
+      size = null,
+      width = charsPerLine
+    } = {}) => {
+      const lines = wrapText(value, width)
+      if (!lines.length) return
+
+      lines.forEach(line => {
+        let prefix = `[${align}]`
+        if (bold) prefix += '<b>'
+        if (size) prefix += `<font size='${size}'>`
+
+        let suffix = ''
+        if (size) suffix += '</font>'
+        if (bold) suffix += '</b>'
+
+        t += `${prefix}${line}${suffix}\n`
+      })
+    }
+
+    const addAlignedLine = (label, value, { bold = false } = {}) => {
+      const left = sanitize(label)
+      const right = sanitize(value)
+      const maxLeftWidth = Math.max(8, charsPerLine - right.length - 1)
+      const leftLines = wrapText(left, maxLeftWidth)
+
+      if (!leftLines.length) {
+        t += `${bold ? '[L]<b>' : '[L]'}${right}${bold ? '</b>' : ''}\n`
+        return
+      }
+
+      leftLines.forEach((line, index) => {
+        if (index === leftLines.length - 1) {
+          const spaces = ' '.repeat(Math.max(1, charsPerLine - line.length - right.length))
+          if (bold) {
+            t += `[L]<b>${line}${spaces}${right}</b>\n`
+          } else {
+            t += `[L]${line}${spaces}${right}\n`
+          }
+        } else if (bold) {
+          t += `[L]<b>${line}</b>\n`
+        } else {
+          t += `[L]${line}\n`
+        }
+      })
+    }
 
     if (isSmall) {
-      // Manual padding for 32 characters (58mm) to ensure perfect center
-      const pad = (txt) => ' '.repeat(Math.max(0, Math.floor((32 - txt.length) / 2)))
-      t += `[L]<b>${pad(storeName)}${storeName}</b>\n`
-      if (storeAddress) t += `[L]<font size='small'>${pad(storeAddress)}${storeAddress}</font>\n`
-      if (storePhone) {
-        const waText = `WA: ${storePhone}`
-        t += `[L]<font size='small'>${pad(waText)}${waText}</font>\n`
-      }
+      addWrappedLine(centerText(storeName), { bold: true })
+      if (storeAddress) addWrappedLine(centerText(storeAddress), { size: 'small' })
+      if (storePhone) addWrappedLine(centerText(`WA: ${storePhone}`), { size: 'small' })
     } else {
-      t += `[C]<b><font size='big'>${storeName.toUpperCase()}</font></b>\n`
-      if (storeAddress) t += `[C]${storeAddress}\n`
-      if (storePhone) t += `[C]WA: ${storePhone}\n`
+      addWrappedLine(storeName.toUpperCase(), { align: 'C', bold: true, size: 'big' })
+      if (storeAddress) addWrappedLine(storeAddress, { align: 'C' })
+      if (storePhone) addWrappedLine(`WA: ${storePhone}`, { align: 'C' })
     }
-    t += divider
 
-    t += `[L]No: ${data.transactionNumber || '-'}\n`
-    t += `[L]Tanggal: ${data.date || '-'}\n`
-    t += `[L]Kasir: ${data.cashier || '-'}\n`
-    if (data.tableName) t += `[L]Meja: ${data.tableName}\n`
-    if (data.customerName) t += `[L]Customer: ${data.customerName}\n`
+    t += divider
+    addWrappedLine(`No: ${data.transactionNumber || '-'}`)
+    addWrappedLine(`Tanggal: ${data.date || '-'}`)
+    addWrappedLine(`Kasir: ${data.cashier || '-'}`)
+    if (data.tableName) addWrappedLine(`Meja: ${data.tableName}`)
+    if (data.customerName) addWrappedLine(`Customer: ${data.customerName}`)
+
     if (data.queueNumber) {
       t += divider
-      t += `[C]<font size='big'>NO. ANTRIAN: ${data.queueNumber}</font>\n`
+      addWrappedLine(`NO. ANTRIAN: ${data.queueNumber}`, { align: 'C', bold: true, size: 'big' })
     }
-    t += divider
 
+    t += divider
     data.items.forEach(item => {
-      t += `[L]<b>${item.name}</b>\n`
-      const qtyPrice = `  ${item.quantity} x ${this.formatCurrency(item.price)}`
-      const sub = this.formatCurrency(item.subtotal)
-      t += `[L]${qtyPrice}[R]${sub}\n`
+      addWrappedLine(item.name, { bold: true })
+      addAlignedLine(`${item.quantity} x ${this.formatCurrency(item.price)}`, this.formatCurrency(item.subtotal))
     })
 
     t += divider
-    t += `[L]Subtotal:[R]${this.formatCurrency(data.subtotal)}\n`
-    if (data.discount > 0) t += `[L]Diskon:[R]- ${this.formatCurrency(data.discount)}\n`
-    if (data.tax > 0) t += `[L]Pajak:[R]${this.formatCurrency(data.tax)}\n`
-    t += `[L]<b>TOTAL:[R]${this.formatCurrency(data.total)}</b>\n`
-    t += `[L]Metode:[R]${data.paymentMethod || 'Cash'}\n`
+    addAlignedLine('Subtotal:', this.formatCurrency(data.subtotal))
+    if (data.discount > 0) addAlignedLine('Diskon:', `-${this.formatCurrency(data.discount)}`)
+    if (data.tax > 0) addAlignedLine('Pajak:', this.formatCurrency(data.tax))
+    addAlignedLine('TOTAL:', this.formatCurrency(data.total), { bold: true })
+    addAlignedLine('Metode:', data.paymentMethod || 'Cash')
     t += '\n'
-    t += `[L]Bayar:[R]${this.formatCurrency(data.paid)}\n`
-    t += `[L]Kembali:[R]${this.formatCurrency(data.change)}\n`
+    addAlignedLine('Bayar:', this.formatCurrency(data.paid))
+    addAlignedLine('Kembali:', this.formatCurrency(data.change))
+    t += divider
 
     if (isSmall) {
-      const pad = (txt) => ' '.repeat(Math.max(0, Math.floor((32 - txt.length) / 2)))
-      t += `[L]${pad('Terima Kasih')}Terima Kasih\n`
-      t += `[L]${pad('Selamat Menikmati!')}Selamat Menikmati!\n`
+      addWrappedLine(centerText('Terima Kasih'))
+      addWrappedLine(centerText('Selamat Menikmati!'))
     } else {
-      t += `[C]Terima Kasih\n`
-      t += `[C]Selamat Menikmati!\n`
+      addWrappedLine('Terima Kasih', { align: 'C' })
+      addWrappedLine('Selamat Menikmati!', { align: 'C' })
     }
 
     return t

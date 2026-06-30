@@ -13,19 +13,13 @@ class SettingController extends Controller
     {
         $settings = Setting::getAll();
         
-        // Add full URLs for assets with cache busting
+        // Add full URLs for assets
         if (!empty($settings['store_logo'])) {
-            $logoPath = $settings['store_logo'];
-            $logoFile = storage_path('app/public/' . $logoPath);
-            $timestamp = file_exists($logoFile) ? filemtime($logoFile) : time();
-            $settings['store_logo_url'] = Storage::disk('public')->url($logoPath) . '?v=' . $timestamp;
+            $settings['store_logo_url'] = asset('storage/' . $settings['store_logo']);
         }
         
         if (!empty($settings['store_favicon'])) {
-            $faviconPath = $settings['store_favicon'];
-            $faviconFile = storage_path('app/public/' . $faviconPath);
-            $timestamp = file_exists($faviconFile) ? filemtime($faviconFile) : time();
-            $settings['store_favicon_url'] = Storage::disk('public')->url($faviconPath) . '?v=' . $timestamp;
+            $settings['store_favicon_url'] = asset('storage/' . $settings['store_favicon']);
         }
         
         // Cast coordinates to float to prevent frontend .toFixed() errors
@@ -112,7 +106,7 @@ class SettingController extends Controller
         return response()->json([
             'message' => 'Logo uploaded successfully',
             'path' => $path,
-            'url' => Storage::disk('public')->url($path) . '?v=' . time()
+            'url' => Storage::url($path)
         ]);
     }
 
@@ -158,7 +152,7 @@ class SettingController extends Controller
         return response()->json([
             'message' => 'Favicon uploaded successfully',
             'path' => $path,
-            'url' => Storage::disk('public')->url($path) . '?v=' . time()
+            'url' => Storage::url($path)
         ]);
     }
 
