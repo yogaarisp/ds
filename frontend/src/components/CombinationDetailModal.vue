@@ -19,6 +19,17 @@ const emit = defineEmits(['close', 'add-to-cart'])
 const servingType = ref('hangat')
 const quantity = ref(1)
 
+const totalPcs = computed(() => {
+  if (props.combination?.package?.total_quantity) return props.combination.package.total_quantity
+  if (props.combination?.total_quantity) return props.combination.total_quantity
+  if (props.combination?.items?.length) {
+    const sum = props.combination.items.reduce((s, i) => s + (parseInt(i.quantity) || 0), 0)
+    if (sum > 0) return sum
+  }
+  const match = `${props.combination?.parent_name || ''} ${props.combination?.name || ''} ${props.combination?.contents || ''}`.match(/\b(\d+)\s*(pcs|buah|biji|x)\b/i)
+  return match ? parseInt(match[1]) : null
+})
+
 // Reset state when modal opens/changes
 const init = () => {
   servingType.value = 'hangat'
@@ -52,9 +63,22 @@ function decrementQty() {
 }
 
 function handleAdd() {
+  const pcs = totalPcs.value
+  let finalName = currentDetails.value.name
+  if (pcs && !/\b\d+\s*(pcs|buah|biji)\b/i.test(finalName)) {
+    if (finalName.includes('(Frozen)')) {
+      finalName = finalName.replace(/\(Frozen\)/gi, `(${pcs} pcs) (Frozen)`).trim()
+    } else {
+      finalName = `${finalName} (${pcs} pcs)`
+    }
+  }
+
   emit('add-to-cart', {
     ...props.combination,
     ...currentDetails.value,
+    name: finalName,
+    pcs: pcs,
+    total_quantity: pcs,
     quantity: quantity.value
   })
   emit('close')
@@ -110,7 +134,12 @@ function formatCurrency(value) {
 
           <!-- Content -->
           <div class="p-4">
-            <h3 class="text-lg font-bold text-slate-800 mb-1">{{ combination.name }}</h3>
+            <div class="flex items-center gap-2 mb-1 flex-wrap">
+              <h3 class="text-lg font-bold text-slate-800">{{ combination.name }}</h3>
+              <span v-if="totalPcs" class="bg-orange-50 text-orange-600 text-xs font-bold px-2 py-0.5 rounded-full border border-orange-100">
+                {{ totalPcs }} pcs
+              </span>
+            </div>
             <p class="text-xs text-slate-500 mb-4 leading-relaxed">
                <span v-for="(item, idx) in combination.items" :key="idx">
                  {{ item.product?.name }} ({{ item.quantity }}){{ idx < combination.items.length - 1 ? ', ' : '' }}
@@ -149,6 +178,7 @@ function formatCurrency(value) {
 
            <!-- Add Button -->
            <button 
+             id="modal-add-to-cart-btn"
              @click="handleAdd"
              class="w-full h-11 bg-primary-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-primary-500/30 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:pointer-events-none"
              :disabled="combination.stock <= 0"

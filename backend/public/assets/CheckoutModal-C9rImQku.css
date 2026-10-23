@@ -1,0 +1,1 @@
+@keyframes slide-up-8bc3db8d{0%{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}@keyframes fade-in-8bc3db8d{0%{opacity:0}to{opacity:1}}.animate-slide-up[data-v-8bc3db8d]{animation:slide-up-8bc3db8d .3s ease-out}.animate-fade-in[data-v-8bc3db8d]{animation:fade-in-8bc3db8d .2s ease-out}

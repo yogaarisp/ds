@@ -375,7 +375,15 @@ function handleCheckoutClose() {
 
             <div class="flex-1 min-w-0">
               <div class="flex justify-between items-start">
-                <h4 class="font-bold text-slate-800 text-[12px] leading-tight truncate">{{ item.name }}</h4>
+                <div class="min-w-0 flex-1 pr-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <h4 class="font-bold text-slate-800 text-[12px] leading-tight">{{ posStore.getItemDetails(item).displayName }}</h4>
+                    <span v-if="posStore.getItemDetails(item).isFrozen" class="text-[8px] font-bold text-blue-500 bg-blue-50 px-1 py-0.2 rounded border border-blue-100/30">FROZEN</span>
+                  </div>
+                  <div v-if="posStore.getItemDetails(item).isian" class="text-[10px] text-slate-600 font-medium truncate mt-0.5">
+                    <span class="text-slate-400 text-[9px] uppercase font-bold">Isian:</span> {{ posStore.getItemDetails(item).isian }}
+                  </div>
+                </div>
                 <button
                   @click="posStore.removeCartItem(index)"
                   class="text-slate-200 hover:text-red-500 transition-colors ml-1"

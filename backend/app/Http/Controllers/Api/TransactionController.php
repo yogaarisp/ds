@@ -13,7 +13,7 @@ class TransactionController extends Controller
 
     public function index(Request $request)
     {
-        $query = Transaction::with(['user', 'customer', 'table', 'items.product', 'items.package', 'items.packageCombination', 'paymentMethod']);
+        $query = Transaction::with(['user', 'customer', 'table', 'items.product', 'items.package', 'items.packageCombination.items.product', 'paymentMethod']);
 
         if ($request->has('status')) {
             $query->where('status', $request->status);
@@ -94,7 +94,7 @@ class TransactionController extends Controller
 
         $transaction = $this->transactionService->createTransaction($validated);
 
-        return response()->json($transaction->load(['items.product', 'items.package', 'items.packageCombination', 'customer', 'user']), 201);
+        return response()->json($transaction->load(['items.product', 'items.package', 'items.packageCombination.items.product', 'customer', 'user']), 201);
     }
 
     public function update(Request $request, Transaction $transaction)
@@ -121,7 +121,7 @@ class TransactionController extends Controller
 
         $transaction = $this->transactionService->updateTransaction($transaction, $validated);
 
-        return response()->json($transaction->load(['items.product', 'items.package', 'items.packageCombination', 'customer']));
+        return response()->json($transaction->load(['items.product', 'items.package', 'items.packageCombination.items.product', 'customer']));
     }
 
     public function show(Transaction $transaction)
@@ -286,7 +286,7 @@ class TransactionController extends Controller
 
             $pendingTransaction = Transaction::where('customer_id', $customerId)
                 ->where('status', 'pending')
-                ->with(['items.product', 'items.package', 'items.packageCombination'])
+                ->with(['items.product', 'items.package', 'items.packageCombination.items.product'])
                 ->first();
 
             return response()->json([

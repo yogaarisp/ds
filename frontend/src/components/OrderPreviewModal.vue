@@ -160,16 +160,24 @@ onUnmounted(() => {
             <div 
               v-for="(item, index) in posStore.cart" 
               :key="index"
-              class="bg-white border-b border-slate-50 px-3 py-2 flex items-center justify-between hover:bg-slate-50/30 transition-all"
+              class="bg-white border-b border-slate-50 px-3 py-2.5 flex items-center justify-between hover:bg-slate-50/30 transition-all"
             >
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 mb-0.5">
-                  <p class="font-bold text-slate-700 text-sm truncate leading-tight">{{ item.name }}</p>
-                  <span class="text-[10px] font-bold text-primary-500 bg-primary-50 px-1 py-0.5 rounded border border-primary-100/30">x{{ item.quantity }}</span>
+              <div class="min-w-0 flex-1 pr-3">
+                <div class="flex items-center gap-2 mb-1 flex-wrap">
+                  <p class="font-bold text-slate-800 text-sm leading-tight">{{ posStore.getItemDetails(item).displayName }}</p>
+                  <span class="text-[10px] font-bold text-primary-500 bg-primary-50 px-1.5 py-0.5 rounded border border-primary-100/40 shrink-0">x{{ item.quantity }}</span>
+                  <span v-if="posStore.getItemDetails(item).isFrozen" class="text-[9px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100/40 shrink-0">FROZEN</span>
                 </div>
+
+                <!-- Info Isian Detail -->
+                <div v-if="posStore.getItemDetails(item).isian" class="text-[11px] text-slate-600 font-medium flex items-center gap-1.5 mb-1 bg-slate-50 px-2 py-0.5 rounded border border-slate-100/80 w-fit">
+                  <span class="text-slate-400 font-semibold text-[10px] uppercase tracking-wider">Isian:</span>
+                  <span class="text-slate-700 font-semibold">{{ posStore.getItemDetails(item).isian }}</span>
+                </div>
+
                 <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">@ Rp {{ formatPrice(item.unit_price) }}</p>
               </div>
-              <div class="shrink-0 text-right pl-4">
+              <div class="shrink-0 text-right">
                 <p class="font-bold text-slate-800 text-sm tracking-tight">Rp {{ formatPrice(item.subtotal) }}</p>
               </div>
             </div>

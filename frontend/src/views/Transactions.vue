@@ -300,6 +300,42 @@ function sendWhatsapp() {
   window.open(url, '_blank')
 }
 
+function getTransactionItemDetails(item) {
+  if (item.product_id && item.product) {
+    return {
+      name: item.product.name,
+      isian: null
+    }
+  }
+
+  const comb = item.package_combination || item.packageCombination
+  const pkg = item.package
+  let rawName = comb?.name || pkg?.name || 'Paket'
+  let cleanName = rawName.replace(/\s*\(Frozen\)/gi, '').trim()
+
+  const items = comb?.items || []
+  let totalQty = pkg?.total_quantity
+  if (!totalQty && items.length > 0) {
+    totalQty = items.reduce((sum, i) => sum + (parseInt(i.quantity) || 0), 0)
+  }
+
+  const pcsSuffix = totalQty ? `${totalQty}pcs` : ''
+  const hasPcsInName = /\b\d+\s*(pcs|buah|biji)\b/i.test(cleanName)
+  let name = cleanName
+  if (!hasPcsInName && pcsSuffix) {
+    name = `${cleanName} ${pcsSuffix}`
+  }
+
+  let isian = ''
+  if (items.length > 0) {
+    isian = items.map(i => `${i.product?.name || i.name || 'Dimsum'} ${i.quantity}pcs`).join(', ')
+  } else if (totalQty) {
+    isian = `${totalQty} pcs`
+  }
+
+  return { name, isian: isian || null }
+}
+
 function printReceipt() {
   if (!selectedTransaction.value) return
 
@@ -328,7 +364,8 @@ function printReceipt() {
             (item.package_combination?.name && item.package_combination.name.includes('Frozen')) ||
             (item.package?.name && item.package.name.includes('Frozen'));
           
-          const itemName = item.product?.name || item.package_combination?.name || item.package?.name || 'Item';
+          const itemDetails = getTransactionItemDetails(item);
+          const itemName = itemDetails.name || 'Item';
           
           console.log('📜 Transaction item:', {
             item,
@@ -936,12 +973,15 @@ async function deleteTransaction(transaction) {
                 >
                   <div class="flex items-center gap-3 min-w-0">
                     <div class="min-w-0">
-                      <div class="flex items-center gap-2 mb-0.5">
-                        <p class="font-medium text-slate-700 text-[12px] truncate leading-tight">
-                          {{ item.product?.name || item.package_combination?.name || item.package?.name }}
+                      <div class="flex items-center gap-2 mb-0.5 flex-wrap">
+                        <p class="font-medium text-slate-700 text-[12px] leading-tight">
+                          {{ getTransactionItemDetails(item).name }}
                         </p>
                         <span v-if="item.notes === 'Frozen'" class="text-[8px] font-bold text-blue-500 bg-blue-50 px-1 py-0.5 rounded border border-blue-100/30">FROZEN</span>
                         <span class="text-[8px] font-medium text-primary-500 bg-primary-50 px-1 py-0.5 rounded border border-primary-100/30">x{{ item.quantity }}</span>
+                      </div>
+                      <div v-if="getTransactionItemDetails(item).isian" class="text-[9px] text-slate-500 font-medium truncate mb-0.5">
+                        <span class="text-slate-400 font-semibold uppercase text-[8px]">Isian:</span> {{ getTransactionItemDetails(item).isian }}
                       </div>
                       <p class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">@ Rp {{ formatPrice(item.unit_price || (item.subtotal / item.quantity)) }}</p>
                     </div>

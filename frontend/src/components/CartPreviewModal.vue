@@ -86,7 +86,10 @@ function handleClearAll() {
              <div class="flex-1 min-w-0 flex flex-col justify-between">
                 <div>
                   <h4 class="font-bold text-slate-800 text-xs line-clamp-1">{{ item.name }}</h4>
-                  <p class="text-[9px] text-slate-500 line-clamp-1">{{ item.type === 'package' ? 'Paket Hemat' : 'Satuan' }}</p>
+                  <p class="text-[9px] text-slate-500 line-clamp-1">
+                    <span v-if="item.pcs || item.total_quantity" class="font-bold text-orange-600 mr-1">{{ item.pcs || item.total_quantity }} pcs •</span>
+                    <span>{{ item.type === 'package' ? 'Paket Hemat' : 'Satuan' }}</span>
+                  </p>
                 </div>
                 
                 <div class="flex items-center justify-between mt-0.5">

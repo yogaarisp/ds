@@ -410,17 +410,106 @@ export const usePosStore = defineStore('pos', () => {
       cart.value[existingIndex].quantity += qty
       cart.value[existingIndex].subtotal = cart.value[existingIndex].quantity * price
     } else {
+      const totalPcs = pkg.total_quantity || (combination.items?.reduce((s, i) => s + (parseInt(i.quantity) || 0), 0))
+      const pcsSuffix = totalPcs ? `${totalPcs}pcs` : ''
+
+      let formattedName = combination.name || 'Paket'
+      if (pcsSuffix && !/\b\d+\s*(pcs|buah|biji)\b/i.test(formattedName)) {
+        if (formattedName.includes('(Frozen)')) {
+          formattedName = formattedName.replace(/\(Frozen\)/gi, `${pcsSuffix} (Frozen)`).trim()
+        } else {
+          formattedName = `${formattedName} ${pcsSuffix}`
+        }
+      }
+
+      const isianText = combination.items?.length
+        ? combination.items.map(i => `${i.product?.name || i.name || 'Dimsum'} ${i.quantity}pcs`).join(', ')
+        : (totalPcs ? `${totalPcs} pcs` : '')
+
       cart.value.push({
         type: 'package',
         package_id: pkg.id,
         package_combination_id: combination.id,
-        name: combination.name, // mix modal already formats name with (Frozen)
+        package_name: pkg.name,
+        total_quantity: totalPcs,
+        name: formattedName,
+        raw_combination_name: combination.name,
         image: combination.image || pkg.image,
         unit_price: price,
         quantity: qty,
         subtotal: price * qty,
-        is_frozen: combination.is_frozen || false
+        is_frozen: combination.is_frozen || false,
+        combination_items: combination.items || [],
+        items: combination.items || [],
+        isian: isianText
       })
+    }
+  }
+
+  function getItemDetails(item) {
+    if (!item) return { displayName: '', isian: null, isFrozen: false, totalQty: null }
+
+    if (item.type !== 'package') {
+      return {
+        displayName: item.name || 'Produk',
+        isian: null,
+        isFrozen: item.is_frozen || false,
+        totalQty: null
+      }
+    }
+
+    let totalQty = item.total_quantity || item.package_total_quantity || item.package?.total_quantity
+    let items = item.combination_items || item.items || item.package_combination?.items || item.packageCombination?.items || []
+    let pkgName = item.package_name || item.package?.name
+
+    // Fallback lookup in packages store
+    if ((!totalQty || !items.length) && item.package_id && packages.value?.length) {
+      const pkg = packages.value.find(p => p.id === item.package_id)
+      if (pkg) {
+        if (!totalQty) totalQty = pkg.total_quantity
+        if (!pkgName) pkgName = pkg.name
+        if (!items.length && item.package_combination_id && pkg.combinations) {
+          const comb = pkg.combinations.find(c => c.id === item.package_combination_id)
+          if (comb?.items?.length) items = comb.items
+        }
+      }
+    }
+
+    if (!totalQty && items.length > 0) {
+      totalQty = items.reduce((sum, i) => sum + (parseInt(i.quantity) || 0), 0)
+    }
+
+    const pcsSuffix = totalQty ? `${totalQty}pcs` : ''
+
+    let rawName = item.raw_combination_name || item.name || 'Paket'
+    let isFrozen = item.is_frozen || rawName.includes('(Frozen)')
+    let cleanName = rawName.replace(/\s*\(Frozen\)/gi, '').trim()
+
+    const hasPcsInName = /\b\d+\s*(pcs|buah|biji)\b/i.test(cleanName)
+    let displayName = cleanName
+    if (!hasPcsInName && pcsSuffix) {
+      displayName = `${cleanName} ${pcsSuffix}`
+    }
+
+    let isian = ''
+    if (items.length > 0) {
+      isian = items.map(i => {
+        const pName = i.product?.name || i.name || 'Dimsum'
+        const q = i.quantity || 1
+        return `${pName} ${q}pcs`
+      }).join(', ')
+    } else if (item.isian) {
+      isian = item.isian
+    } else if (totalQty) {
+      isian = `${totalQty} pcs`
+    }
+
+    return {
+      displayName,
+      isFrozen,
+      isian: isian || null,
+      totalQty,
+      packageName: pkgName
     }
   }
 
@@ -769,5 +858,6 @@ export const usePosStore = defineStore('pos', () => {
     continuePendingTransaction,
     createNewInvoice,
     loadTransaction,
+    getItemDetails,
   }
 })

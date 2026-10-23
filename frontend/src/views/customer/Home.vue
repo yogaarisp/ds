@@ -3,6 +3,8 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
+import CartPreviewModal from '@/components/CartPreviewModal.vue'
+import CombinationDetailModal from '@/components/CombinationDetailModal.vue'
 import api, { carouselApi } from '@/api'
 import { useRouter, useRoute } from 'vue-router'
 import Swal from 'sweetalert2'
@@ -172,29 +174,75 @@ function openVoucherModal() {
   }
 }
 
-// Quick Add to Cart with clean toast
+const showCartPreview = ref(false)
+const showDetailModal = ref(false)
+const selectedCombination = ref(null)
+
+function getPackagePcs(comb) {
+  if (!comb) return null
+  if (comb.package?.total_quantity) return comb.package.total_quantity
+  if (comb.total_quantity) return comb.total_quantity
+  if (Array.isArray(comb.items) && comb.items.length > 0) {
+    const sum = comb.items.reduce((acc, it) => acc + (parseInt(it.quantity) || 0), 0)
+    if (sum > 0) return sum
+  }
+  const match = `${comb.parent_name || ''} ${comb.name || ''} ${comb.display_name || ''} ${comb.contents || ''}`.match(/\b(\d+)\s*(pcs|buah|biji|x)\b/i)
+  if (match) return parseInt(match[1])
+  return null
+}
+
+function openDetail(comb) {
+  selectedCombination.value = {
+    ...comb,
+    package_id: comb.package_id || comb.package?.id,
+    package: comb.package
+  }
+  showDetailModal.value = true
+}
+
+function handleAddToCartFromModal(item) {
+  const pcs = item.pcs || getPackagePcs(item)
+  cartStore.addItem({
+    type: 'package',
+    id: selectedCombination.value.package_id,
+    package_combination_id: item.id,
+    name: item.name, 
+    price: item.price,
+    image: item.display_image || item.image,
+    quantity: item.quantity,
+    is_frozen: item.is_frozen,
+    pcs: pcs,
+    total_quantity: pcs
+  })
+  showDetailModal.value = false
+  selectedCombination.value = null
+}
+
+function goToCheckout() {
+  showCartPreview.value = false
+  router.push('/customer/cart')
+}
+
+// Quick Add to Cart
 function addPackageToCart(comb, event) {
   if (event) event.stopPropagation()
+
+  const pcs = getPackagePcs(comb)
+  const baseName = comb.display_name || comb.name
+  const hasPcsInName = /\b\d+\s*(pcs|buah|biji)\b/i.test(baseName)
+  const formattedName = (!hasPcsInName && pcs) ? `${baseName} (${pcs} pcs)` : baseName
 
   cartStore.addItem({
     type: 'package',
     id: comb.package_id,
     package_combination_id: comb.id,
-    name: comb.display_name || comb.name,
+    name: formattedName,
     price: comb.final_price || comb.base_price,
     image: comb.display_image,
     quantity: 1,
-    is_frozen: 0
-  })
-
-  Swal.fire({
-    toast: true,
-    position: 'top-end',
-    icon: 'success',
-    title: `${comb.display_name || comb.name} ditambahkan`,
-    showConfirmButton: false,
-    timer: 1400,
-    timerProgressBar: false
+    is_frozen: 0,
+    pcs: pcs,
+    total_quantity: pcs
   })
 }
 
@@ -713,7 +761,7 @@ onUnmounted(() => {
             <div 
               v-for="comb in popularPackages" 
               :key="comb.id"
-              @click="router.push('/customer/menu')"
+              @click="openDetail(comb)"
               class="min-w-[145px] max-w-[145px] bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 p-2 flex flex-col justify-between group cursor-pointer active:scale-98 transition-all"
             >
               <!-- Image Container -->
@@ -728,6 +776,11 @@ onUnmounted(() => {
                   🥟
                 </div>
 
+                <!-- Pcs Badge (5 pcs / 10 pcs) -->
+                <div v-if="getPackagePcs(comb)" class="absolute top-1 left-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs text-orange-600 dark:text-orange-400 font-bold px-1.5 py-0.5 rounded-md text-[9px] shadow-xs">
+                  {{ getPackagePcs(comb) }} pcs
+                </div>
+
                 <div v-if="comb.total_sold > 0" class="absolute bottom-1 right-1 bg-black/60 backdrop-blur-xs text-white px-1.5 py-0.5 rounded text-[8px] font-medium">
                   {{ comb.total_sold }}+ terjual
                 </div>
@@ -735,9 +788,14 @@ onUnmounted(() => {
 
               <!-- Product Info -->
               <div class="pt-2 px-0.5">
-                <span class="text-[8px] font-semibold text-slate-400 uppercase tracking-wider block truncate">
-                  {{ comb.parent_name || 'Paket' }}
-                </span>
+                <div class="flex items-center justify-between gap-1 mb-0.5">
+                  <span class="text-[8px] font-semibold text-slate-400 uppercase tracking-wider block truncate">
+                    {{ comb.parent_name || 'Paket' }}
+                  </span>
+                  <span v-if="getPackagePcs(comb)" class="text-[9px] font-bold text-orange-600 dark:text-orange-400 shrink-0">
+                    {{ getPackagePcs(comb) }} pcs
+                  </span>
+                </div>
                 <h3 class="font-bold text-slate-800 dark:text-gray-100 text-xs truncate">
                   {{ comb.display_name }}
                 </h3>
@@ -749,6 +807,7 @@ onUnmounted(() => {
                   </span>
 
                   <button 
+                    :id="'popular-add-btn-' + comb.id"
                     @click="addPackageToCart(comb, $event)"
                     title="Tambah ke keranjang"
                     class="w-6 h-6 rounded-full bg-slate-900 hover:bg-orange-500 text-white flex items-center justify-center active:scale-90 transition-all shrink-0"
@@ -837,6 +896,57 @@ onUnmounted(() => {
       </section>
 
     </div>
+
+    <!-- Combination Detail Modal -->
+    <CombinationDetailModal
+      v-if="showDetailModal && selectedCombination"
+      :show="showDetailModal"
+      :combination="selectedCombination"
+      @close="showDetailModal = false; selectedCombination = null"
+      @add-to-cart="handleAddToCartFromModal"
+    />
+
+    <!-- Cart Preview Modal -->
+    <CartPreviewModal 
+      :show="showCartPreview" 
+      @close="showCartPreview = false"
+    />
+
+    <!-- Floating Cart Bar -->
+    <Transition name="slide-up">
+      <div 
+        v-if="cartStore.totalItems > 0 && !showDetailModal" 
+        class="fixed bottom-[52px] lg:bottom-0 left-0 right-0 bg-white dark:bg-slate-800 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-4px_10px_rgba(0,0,0,0.2)] border-t border-slate-100 dark:border-slate-700 py-2 px-4 flex items-center justify-between z-[60] cursor-pointer transition-transform"
+        @click="showCartPreview = !showCartPreview"
+      >
+        <div class="flex items-center gap-3">
+          <!-- Icon Badge -->
+          <div class="relative">
+            <div class="w-8 h-8 bg-orange-50 dark:bg-orange-900/30 rounded-lg flex items-center justify-center text-orange-500 dark:text-orange-400">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5">
+                <path fill-rule="evenodd" d="M7.5 6v.75H5.513c-.96 0-1.764.724-1.865 1.679l-1.263 12A1.875 1.875 0 004.25 22.5h15.5a1.875 1.875 0 001.865-2.071l-1.263-12a1.875 1.875 0 00-1.865-1.679H16.5V6a4.5 4.5 0 10-9 0zM12 3a3 3 0 00-3 3v.75h6V6a3 3 0 00-3-3zm-3 8.25a3 3 0 106 0v-.75a.75.75 0 011.5 0v.75a4.5 4.5 0 11-9 0v-.75a.75.75 0 011.5 0v.75z" clip-rule="evenodd" />
+              </svg>
+            </div>
+            <div class="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold h-4 w-4 flex items-center justify-center rounded-full border-2 border-white dark:border-slate-800">
+              {{ cartStore.totalItems }}
+            </div>
+          </div>
+          
+          <!-- Price -->
+          <div class="flex flex-col">
+            <span class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">{{ formatCurrency(cartStore.subtotal) }}</span>
+          </div>
+        </div>
+
+        <!-- Checkout Button -->
+        <button 
+          @click.stop="goToCheckout"
+          class="bg-primary-500 text-white px-3 py-1.5 rounded-lg font-bold text-xs shadow-lg shadow-primary-500/20 active:scale-95 transition-transform"
+        >
+          Checkout
+        </button>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -847,5 +957,16 @@ onUnmounted(() => {
 .hide-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Slide Up Animation */
+.slide-up-enter-active,
+.slide-up-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.slide-up-enter-from,
+.slide-up-leave-to {
+  transform: translateY(100%);
+  opacity: 0;
 }
 </style>

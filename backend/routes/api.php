@@ -153,6 +153,6 @@ Route::get('/tables/code/{code}', [\App\Http\Controllers\Api\TableController::cl
 // Telegram Bot search order
 Route::post('/telegram/search-order', [\App\Http\Controllers\Api\TelegramController::class, 'searchOrder']);
 
-// Guest orders by phone
-Route::get('/transactions/guest/by-phone', [TransactionController::class, 'getGuestOrders']);
-require __DIR__.'/api-test.php';
+if (file_exists(__DIR__.'/api-test.php')) {
+    require __DIR__.'/api-test.php';
+}

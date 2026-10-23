@@ -1074,7 +1074,13 @@ const filteredPackagingItems = computed(() => {
             >
               <div class="flex justify-between items-start gap-3">
                 <div class="flex-1 min-w-0">
-                  <h4 class="font-bold text-slate-800 text-[12px] leading-tight tracking-tight mb-0.5">{{ item.name }}</h4>
+                  <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
+                    <h4 class="font-bold text-slate-800 text-[12px] leading-tight tracking-tight">{{ posStore.getItemDetails(item).displayName }}</h4>
+                    <span v-if="posStore.getItemDetails(item).isFrozen" class="text-[8px] font-bold text-blue-500 bg-blue-50 px-1 py-0.2 rounded border border-blue-100/30">FROZEN</span>
+                  </div>
+                  <div v-if="posStore.getItemDetails(item).isian" class="text-[10px] text-slate-600 font-medium truncate mb-0.5">
+                    <span class="text-slate-400 text-[9px] uppercase font-bold">Isian:</span> {{ posStore.getItemDetails(item).isian }}
+                  </div>
                   <p class="text-[9px] text-slate-400 font-semibold uppercase tracking-wider">@ Rp {{ formatPrice(item.unit_price) }}</p>
                 </div>
                 <!-- Delete Button -->

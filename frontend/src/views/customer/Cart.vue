@@ -572,6 +572,7 @@ async function printReceipt(transactionData) {
                   <div class="min-w-0 flex-1">
                     <h3 class="font-bold text-slate-800 dark:text-slate-100 text-xs leading-tight line-clamp-1 mb-0.5">{{ item.name }}</h3>
                     <p class="text-[11px] text-slate-400 dark:text-slate-500 leading-tight">
+                      <span v-if="item.pcs || item.total_quantity" class="font-bold text-orange-600 dark:text-orange-400 mr-1">{{ item.pcs || item.total_quantity }} pcs •</span>
                       {{ formatCurrency(item.price) }}
                     </p>
                   </div>
