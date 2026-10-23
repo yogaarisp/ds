@@ -12,15 +12,17 @@ frontend/.env
 # Build outputs
 dist/
 frontend/dist/
-backend/public/assets/
-backend/public/index.html
-backend/public/vite.svg
 
 # OS files
 .DS_Store
 Thumbs.db
 
 # Laravel specific
+backend/public/storage
+backend/bootstrap/cache/*.php
+backend/bootstrap/cache/packages.php
+backend/bootstrap/cache/services.php
+!backend/bootstrap/cache/.gitkeep
 backend/storage/*.log
 backend/storage/framework/sessions/*
 backend/storage/framework/views/*.php
