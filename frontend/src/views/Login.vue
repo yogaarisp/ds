@@ -84,14 +84,27 @@ async function handleLogin() {
 </script>
 
 <template>
-  <div class="h-screen h-[100dvh] w-full bg-gradient-to-br from-orange-50 via-[#FFF8F3] to-white flex flex-col relative overflow-hidden">
+  <div class="min-h-screen min-h-[100dvh] w-full bg-gradient-to-br from-orange-50 via-[#FFF8F3] to-white flex flex-col relative overflow-x-hidden overflow-y-auto">
     
     <!-- Background Accents -->
     <div class="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-orange-200/20 rounded-full blur-[100px] pointer-events-none"></div>
     <div class="absolute bottom-[-10%] left-[-10%] w-[400px] h-[400px] bg-orange-300/10 rounded-full blur-[80px] pointer-events-none"></div>
 
+    <!-- Quick Access Top Link -->
+    <div class="absolute top-4 right-4 z-20">
+      <router-link
+        to="/customer/home"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/80 hover:bg-white text-slate-600 hover:text-orange-600 text-xs font-medium rounded-full shadow-sm border border-slate-200/60 backdrop-blur-md transition-all duration-200 hover:shadow"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+        <span>Ke Halaman Customer</span>
+      </router-link>
+    </div>
+
     <!-- Main Content -->
-    <div class="flex-1 flex flex-col justify-center px-6 sm:px-8 relative z-10 py-4 max-h-screen">
+    <div class="flex-1 flex flex-col justify-center px-6 sm:px-8 relative z-10 py-8 my-auto">
       
       <!-- Logo Section -->
       <div class="mb-4 text-center animate-fade-in-down">
@@ -205,6 +218,26 @@ async function handleLogin() {
           </button>
 
         </form>
+
+        <!-- Divider & Akses ke Halaman Customer -->
+        <div class="relative my-4 flex items-center justify-center">
+          <div class="border-t border-slate-200/80 w-full"></div>
+          <span class="bg-white/80 px-2.5 text-[10px] font-medium text-slate-400 uppercase tracking-wider">atau</span>
+          <div class="border-t border-slate-200/80 w-full"></div>
+        </div>
+
+        <router-link
+          to="/customer/home"
+          class="w-full py-3 px-4 bg-orange-50 hover:bg-orange-100 text-orange-600 hover:text-orange-700 font-semibold text-xs rounded-full border border-orange-200/80 transition-all duration-200 flex items-center justify-center gap-2 group active:scale-[0.98] shadow-sm hover:shadow"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-orange-500 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span>Ke Halaman Customer / Menu</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-orange-400 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </router-link>
       </div>
 
       <!-- Footer -->

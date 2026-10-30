@@ -129,6 +129,17 @@ class PackageController extends Controller
 
     public function destroy(Package $package)
     {
+        $hasTransactions = \App\Models\TransactionItem::where('package_id', $package->id)
+            ->orWhereIn('package_combination_id', $package->combinations()->pluck('id'))
+            ->exists();
+
+        if ($hasTransactions) {
+            return response()->json([
+                'message' => 'Paket tidak dapat dihapus permanen karena sudah memiliki riwayat transaksi penjualan. Silakan nonaktifkan status paket ini agar tidak muncul lagi di menu penjualan kasir dan pelanggan.',
+                'has_transactions' => true,
+            ], 422);
+        }
+
         $package->delete();
 
         return response()->json(null, 204);
@@ -194,6 +205,15 @@ class PackageController extends Controller
 
     public function destroyCombination(PackageCombination $combination)
     {
+        $hasTransactions = \App\Models\TransactionItem::where('package_combination_id', $combination->id)->exists();
+
+        if ($hasTransactions) {
+            return response()->json([
+                'message' => 'Kombinasi tidak dapat dihapus permanen karena sudah memiliki riwayat transaksi penjualan. Silakan nonaktifkan kombinasi ini.',
+                'has_transactions' => true,
+            ], 422);
+        }
+
         $combination->delete();
 
         return response()->json(null, 204);
