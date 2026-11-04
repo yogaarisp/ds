@@ -45,3 +45,6 @@ android-webview/app/build/
 
 # Laravel logs
 backend/storage/logs/*.log
+backend/.env.production
+*-backup-*
+backend/routes/api-test.php
