@@ -28,21 +28,35 @@
       "purpose": "maskable"
     }
   ],
-  "categories": ["food", "business", "productivity"],
+  "categories": [
+    "food",
+    "business",
+    "productivity"
+  ],
   "shortcuts": [
     {
       "name": "Kasir (POS)",
       "short_name": "POS",
       "description": "Buka Aplikasi Kasir",
       "url": "/",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Menu Pelanggan",
       "short_name": "Menu",
       "description": "Lihat Menu & Pesanan",
       "url": "/customer/home",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
