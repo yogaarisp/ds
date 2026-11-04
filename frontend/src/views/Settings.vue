@@ -4,6 +4,7 @@ import { settingApi, userApi, paymentMethodApi, carouselApi, databaseApi, STORAG
 import { useSettingsStore } from '../stores/settings'
 import { useAuthStore } from '../stores/auth'
 import { usePrinter } from '@/composables/usePrinter'
+import { usePWA } from '@/composables/usePWA'
 import SettingsCustomerTypes from './SettingsCustomerTypes.vue'
 import MapPicker from '../components/MapPicker.vue'
 import Swal from 'sweetalert2'
@@ -20,6 +21,7 @@ const {
   disconnectPrinter,
   thermalPrinter
 } = usePrinter()
+const { isInstallable, isInstalled, installPWA } = usePWA()
 
 const activeTab = ref('store') // store | users | payments | email | printer | database
 const loading = ref(false)
@@ -2259,6 +2261,47 @@ function handleAutoPrintChange(enabled) {
                 <li>Gunakan Chrome atau Edge (Web Bluetooth)</li>
                 <li>Pastikan printer sudah di-pairing dengan perangkat</li>
               </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- PWA Desktop & Mobile App Section -->
+        <div class="bg-gradient-to-br from-orange-50/70 via-white to-amber-50/40 border border-orange-200/70 rounded-2xl p-5 shadow-xs">
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-xl bg-orange-100 flex items-center justify-center text-orange-600 shrink-0 shadow-xs">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Aplikasi Desktop & Kasir (PWA)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Pasang Dimsum Sarang POS di Desktop PC / Laptop atau HP untuk akses cepat tanpa tab browser & kemudahan cetak struk.
+                </p>
+              </div>
+            </div>
+            
+            <div class="shrink-0 w-full sm:w-auto">
+              <button
+                v-if="isInstallable && !isInstalled"
+                @click="installPWA"
+                class="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold text-xs rounded-xl shadow-md shadow-orange-500/20 active:scale-95 flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Pasang di Desktop / HP</span>
+              </button>
+              <div v-else-if="isInstalled" class="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-xl text-xs font-semibold">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-600" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                </svg>
+                <span>Sudah Terpasang (Aplikasi Standalone)</span>
+              </div>
+              <div v-else class="text-[11px] text-slate-400 font-medium">
+                Gunakan menu browser (titik 3 di Chrome/Edge) &gt; "Install app / Pasang aplikasi"
+              </div>
             </div>
           </div>
         </div>
