@@ -48,3 +48,7 @@ backend/storage/logs/*.log
 backend/.env.production
 *-backup-*
 backend/routes/api-test.php
+
+# Database dumps & local Android SDK config
+*.sql
+android-webview/local.properties
