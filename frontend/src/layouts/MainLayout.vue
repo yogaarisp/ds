@@ -12,7 +12,13 @@ const router = useRouter()
 const route = useRoute()
 const { isInstallable, isInstalled, installPWA } = usePWA()
 const sidebarOpen = ref(false)
+const isCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
 const showClearConfirm = ref(false)
+
+function toggleCollapse() {
+  isCollapsed.value = !isCollapsed.value
+  localStorage.setItem('sidebar_collapsed', isCollapsed.value)
+}
 
 // Keyboard shortcut for clear cache (Ctrl+Shift+Delete)
 function handleKeydown(event) {
@@ -217,32 +223,64 @@ function clearStorageOnly() {
     <!-- Sidebar (Desktop & Mobile Drawer) -->
     <aside 
       :class="[
-        'fixed inset-y-0 left-0 z-50 w-[240px] bg-white flex flex-col transition-all duration-300 cubic-bezier(0.4, 0, 0.2, 1)',
-        'lg:translate-x-0 lg:static lg:shadow-none rounded-r-3xl shadow-[4px_0_24px_-6px_rgba(0,0,0,0.08)]',
-        sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        'fixed inset-y-0 left-0 z-50 bg-white flex flex-col transition-all duration-300 cubic-bezier(0.4, 0, 0.2, 1)',
+        'lg:translate-x-0 lg:static lg:shadow-none rounded-r-3xl shadow-[4px_0_24px_-6px_rgba(0,0,0,0.08)] relative',
+        isCollapsed ? 'lg:w-[76px]' : 'lg:w-[240px]',
+        sidebarOpen ? 'translate-x-0 shadow-2xl w-[240px]' : '-translate-x-full w-[240px]'
       ]"
     >
+      <!-- Desktop Floating Collapse Button (on right border) -->
+      <button
+        @click="toggleCollapse"
+        class="hidden lg:flex absolute -right-3 top-5 w-6 h-6 bg-white border border-slate-200/90 rounded-full shadow-md items-center justify-center text-slate-500 hover:text-orange-500 hover:border-orange-300 z-50 transition-all hover:scale-110 active:scale-95 cursor-pointer"
+        :title="isCollapsed ? 'Perbesar Sidebar' : 'Kecilkan Sidebar'"
+      >
+        <svg 
+          xmlns="http://www.w3.org/2000/svg" 
+          class="w-3.5 h-3.5 transition-transform duration-300"
+          :class="isCollapsed ? 'rotate-180' : ''"
+          fill="none" 
+          viewBox="0 0 24 24" 
+          stroke="currentColor" 
+          stroke-width="2.5"
+        >
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+      </button>
+
       <!-- Sidebar Header -->
-      <div class="h-16 flex items-center px-6 border-b border-slate-50">
-        <div class="flex items-center gap-3 w-full">
-           <div class="relative group">
+      <div 
+        class="h-16 flex items-center border-b border-slate-50 transition-all duration-300 overflow-hidden"
+        :class="isCollapsed ? 'px-3 justify-center' : 'px-5 justify-between'"
+      >
+        <div class="flex items-center gap-3 overflow-hidden" :class="isCollapsed ? 'justify-center w-full' : ''">
+           <div class="relative group shrink-0">
               <img v-if="settingsStore.storeLogo" :src="settingsStore.storeLogo" alt="Logo" class="relative w-8 h-8 object-cover group-hover:scale-105 transition-transform duration-300 rounded-none" />
               <div v-else class="relative w-8 h-8 bg-gradient-to-br from-primary-50 to-white flex items-center justify-center">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-primary-500"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
               </div>
            </div>
-           <div class="flex flex-col">
-             <h1 class="text-[15px] font-bold text-slate-800 tracking-tight leading-tight">{{ settingsStore.storeName }}</h1>
+           <div v-if="!isCollapsed" class="flex flex-col min-w-0 transition-opacity duration-200">
+             <h1 class="text-[14px] font-bold text-slate-800 tracking-tight leading-tight truncate">{{ settingsStore.storeName }}</h1>
              <span class="text-[9px] font-bold text-primary-600 bg-primary-50 px-1.5 py-0.5 rounded-full w-fit mt-0.5">PRO V.2.0</span>
            </div>
         </div>
       </div>
 
       <!-- Navigation Menu -->
-      <nav class="flex-1 px-4 py-4 space-y-5 overflow-y-auto custom-scrollbar">
-        <div v-for="group in filteredGroups" :key="group.title" class="space-y-2">
+      <nav 
+        class="flex-1 space-y-4 overflow-y-auto custom-scrollbar transition-all duration-300"
+        :class="isCollapsed ? 'px-2 py-3' : 'px-4 py-4'"
+      >
+        <div v-for="group in filteredGroups" :key="group.title" class="space-y-1.5">
           <!-- Group Title -->
-          <h3 class="px-4 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">{{ group.title }}</h3>
+          <h3 
+            v-if="!isCollapsed" 
+            class="px-4 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1.5 transition-opacity duration-200"
+          >
+            {{ group.title }}
+          </h3>
+          <div v-else class="border-t border-slate-100 my-2 mx-1"></div>
           
           <div class="space-y-1">
             <router-link
@@ -250,23 +288,28 @@ function clearStorageOnly() {
               :key="item.path"
               :to="item.path"
               @click="closeSidebar"
-              class="relative flex items-center gap-3.5 px-4 py-2.5 rounded-2xl transition-all duration-200 group overflow-hidden"
+              class="relative flex items-center rounded-2xl transition-all duration-200 group overflow-hidden"
               :class="[
+                isCollapsed ? 'justify-center p-2.5' : 'gap-3.5 px-4 py-2.5',
                 isActive(item.path) 
-                  ? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-lg shadow-primary-200 translate-x-1' 
-                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1'
+                  ? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-lg shadow-primary-200' 
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
               ]"
+              :title="item.name"
             >
               <!-- Active Background Pattern (Dots) -->
               <div v-if="isActive(item.path)" class="absolute inset-0 opacity-10">
                  <svg width="100%" height="100%" fill="none"><pattern id="dots" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="currentColor"/></pattern><rect width="100%" height="100%" fill="url(#dots)"/></svg>
               </div>
 
-              <div class="relative z-10" v-html="item.icon"></div>
-              <span class="relative z-10 text-[13px] font-semibold tracking-wide">{{ item.name }}</span>
+              <div class="relative z-10 shrink-0" v-html="item.icon"></div>
+              
+              <span v-if="!isCollapsed" class="relative z-10 text-[13px] font-semibold tracking-wide whitespace-nowrap transition-opacity duration-200">
+                {{ item.name }}
+              </span>
               
               <!-- Chevron for active -->
-              <svg v-if="isActive(item.path)" class="w-4 h-4 ml-auto relative z-10 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg v-if="isActive(item.path) && !isCollapsed" class="w-4 h-4 ml-auto relative z-10 text-white/80 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
               </svg>
             </router-link>
@@ -275,22 +318,27 @@ function clearStorageOnly() {
       </nav>
 
       <!-- Sidebar Footer (User Profile) -->
-      <div class="p-3 mb-10 lg:mb-0 mt-auto">
+      <div class="p-3 mb-10 lg:mb-0 mt-auto transition-all duration-300" :class="isCollapsed ? 'px-2' : 'px-3'">
         <div class="relative p-2 rounded-xl bg-slate-50 border border-slate-100 overflow-hidden group">
           <!-- Decorative blurred orb -->
           <div class="absolute -top-6 -right-6 w-16 h-16 bg-primary-200 rounded-full blur-2xl opacity-0 group-hover:opacity-50 transition duration-500"></div>
 
-          <div class="flex items-center gap-2 relative z-10">
-            <div class="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm text-primary-600 font-bold text-sm select-none">
+          <div class="flex items-center relative z-10" :class="isCollapsed ? 'flex-col gap-2' : 'gap-2'">
+            <div 
+              class="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm text-primary-600 font-bold text-sm select-none shrink-0"
+              :title="authStore.user?.name"
+            >
               {{ (authStore.user?.name || 'U').charAt(0).toUpperCase() }}
             </div>
-            <div class="flex-1 overflow-hidden">
+            
+            <div v-if="!isCollapsed" class="flex-1 overflow-hidden transition-opacity duration-200">
               <p class="text-[10px] font-bold text-slate-800 truncate leading-none mb-0.5">{{ authStore.user?.name || 'User' }}</p>
               <p class="text-[8px] text-slate-500 capitalize">{{ authStore.user?.role || 'Staff' }}</p>
             </div>
+            
             <button 
               @click="authStore.logout()" 
-              class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-white hover:shadow-sm transition-all duration-200"
+              class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-white hover:shadow-sm transition-all duration-200 shrink-0"
               title="Logout"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
@@ -302,15 +350,17 @@ function clearStorageOnly() {
         <button
           v-if="isInstallable && !isInstalled"
           @click="installPWA"
-          class="w-full mt-2.5 py-2 px-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl shadow-md shadow-orange-500/20 text-xs font-semibold flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+          class="w-full mt-2.5 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl shadow-md shadow-orange-500/20 text-xs font-semibold flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+          :class="isCollapsed ? 'p-2' : 'py-2 px-3 gap-2'"
+          title="Pasang di Desktop"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
           </svg>
-          <span>Pasang di Desktop</span>
+          <span v-if="!isCollapsed">Pasang di Desktop</span>
         </button>
 
-        <div class="mt-3 text-center">
+        <div v-if="!isCollapsed" class="mt-3 text-center transition-opacity duration-200">
             <p class="text-[10px] font-bold text-slate-300 tracking-[0.2em] font-mono">POWERED BY KEETECH</p>
         </div>
       </div>

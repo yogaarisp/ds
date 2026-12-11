@@ -8,7 +8,7 @@ Untuk deployment di VPS, update file `.env` dengan konfigurasi berikut:
 ```env
 APP_NAME="Dimsum Sarang POS"
 APP_ENV=production
-APP_KEY=base64:Z7S/zUffacd4ZN/iHidcFuR2Z/BPrO2eDM2K73HhJ4Y=
+APP_KEY=base64:GENERATE_WITH_PHP_ARTISAN_KEY_GENERATE
 APP_DEBUG=false
 APP_URL=https://yourdomain.com
 FRONTEND_URL=https://yourdomain.com

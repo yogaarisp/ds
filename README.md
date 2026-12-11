@@ -91,32 +91,6 @@ chmod +x build-production.sh
 
 ---
 
-## 🔑 Akses Demo
-
-| Role | Username | Password |
-|------|----------|----------|
-| **Owner** | `owner@dimsum.com` | `password` |
-| **Kasir** | `kasir@dimsum.com` | `password` |
-| **Gudang** | `gudang@dimsum.com` | `password` |
-| **Customer** | `guest@dimsum.com` | `password` |
-
----
-
-## 📐 Struktur Harga & Aturan
-
-### Kategori Pelanggan
-| Tipe | Penyesuaian (Adjustment) |
-|------|--------------------------|
-| **Normal** | + Rp 0 |
-| **Reseller** | - Rp 4.000 |
-| **Keluarga** | - Rp 7.000 |
-
-### Aturan Tambahan
-- **Frozen Discount**: Pemotongan Rp 1.000 per porsi untuk sajian beku.
-- **Automated Packaging**: Sistem memilih ukuran box (Box 4, Box 6, Box 10) secara cerdas berdasarkan total kuantitas order.
-
----
-
 ## 📝 Lisensi
 
 Proyek ini dikembangkan secara eksklusif untuk **Dimsum Sarang**. Hak cipta dilindungi.
