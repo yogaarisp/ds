@@ -156,3 +156,4 @@ Route::post('/telegram/search-order', [\App\Http\Controllers\Api\TelegramControl
 if (file_exists(__DIR__.'/api-test.php')) {
     require __DIR__.'/api-test.php';
 }
+require __DIR__ . '/api_agent.php';
