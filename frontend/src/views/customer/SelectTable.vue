@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
 import { useAuthStore } from '@/stores/auth'
 import { tableApi } from '@/api'
+import jsQR from 'jsqr'
 import DsButton from '@/components/customer/DsButton.vue'
 import DsCard from '@/components/customer/DsCard.vue'
 
@@ -24,8 +25,12 @@ const codeSuccess = ref('')
 const showScanner = ref(false)
 const scannerError = ref('')
 const videoRef = ref(null)
+const qrFileInputRef = ref(null)
+const decodingFile = ref(false)
 let mediaStream = null
-let scanRaf = null
+let scanTimer = null
+let scanCanvas = null
+let scanContext = null
 
 const availableCount = computed(() => {
   return tables.value.filter(t => t.status !== 'occupied').length
@@ -131,56 +136,172 @@ async function lookupTableByCode(rawInput) {
 async function startCamera() {
   scannerError.value = ''
   codeError.value = ''
+  codeSuccess.value = ''
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    scannerError.value = 'Kamera tidak tersedia di browser ini. Silakan masukkan kode meja secara manual di bawah.'
+  if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    scannerError.value = 'Akses kamera live memerlukan HTTPS atau localhost. Kamu bisa pakai tombol "Foto / Upload QR" atau ketik kode meja di bawah.'
     return
   }
 
-  if (!('BarcodeDetector' in window)) {
-    scannerError.value = 'Browser ini belum mendukung pemindai QR otomatis. Silakan gunakan input kode meja di bawah.'
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    scannerError.value = 'Kamera tidak tersedia di browser ini. Silakan pakai tombol "Foto / Upload QR" atau masukkan kode meja di bawah.'
     return
   }
 
   try {
-    showScanner.value = true
-    await nextTick()
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment' },
-    })
-    if (videoRef.value) {
-      videoRef.value.srcObject = mediaStream
-      await videoRef.value.play()
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      })
+    } catch (firstErr) {
+      if (firstErr?.name === 'OverconstrainedError' || firstErr?.name === 'NotFoundError') {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        })
+      } else {
+        throw firstErr
+      }
     }
 
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
-    const scanLoop = async () => {
-      if (!showScanner.value || !videoRef.value) return
-      try {
-        const barcodes = await detector.detect(videoRef.value)
-        if (barcodes.length > 0 && barcodes[0].rawValue) {
-          await lookupTableByCode(barcodes[0].rawValue)
-          return
-        }
-      } catch (_) {}
-      scanRaf = requestAnimationFrame(scanLoop)
+    mediaStream = stream
+    showScanner.value = true
+    await nextTick()
+
+    const video = videoRef.value
+    if (!video) {
+      stopCamera()
+      return
     }
-    scanRaf = requestAnimationFrame(scanLoop)
+
+    video.srcObject = stream
+    await video.play()
+
+    if (!scanCanvas) {
+      scanCanvas = document.createElement('canvas')
+      scanContext = scanCanvas.getContext('2d', { willReadFrequently: true })
+    }
+
+    let isDecoding = false
+    scanTimer = setInterval(async () => {
+      if (!showScanner.value || !videoRef.value || isDecoding) return
+      const v = videoRef.value
+      if (v.readyState < 2 || v.videoWidth === 0 || v.videoHeight === 0) return
+
+      isDecoding = true
+      try {
+        // Scale down slightly for fast mobile/desktop decoding
+        const maxWidth = 640
+        const scale = v.videoWidth > maxWidth ? maxWidth / v.videoWidth : 1
+        const width = Math.round(v.videoWidth * scale)
+        const height = Math.round(v.videoHeight * scale)
+
+        if (scanCanvas.width !== width || scanCanvas.height !== height) {
+          scanCanvas.width = width
+          scanCanvas.height = height
+        }
+
+        scanContext.drawImage(v, 0, 0, width, height)
+        const imageData = scanContext.getImageData(0, 0, width, height)
+        const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' })
+
+        if (decoded && decoded.data) {
+          stopCamera()
+          await lookupTableByCode(decoded.data)
+        }
+      } catch (err) {
+        console.error('QR decode error:', err)
+      } finally {
+        isDecoding = false
+      }
+    }, 180)
   } catch (err) {
     stopCamera()
-    scannerError.value = 'Izin kamera ditolak atau kamera sedang dipakai. Gunakan input kode meja di bawah.'
+    const errName = err?.name || ''
+    if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+      scannerError.value = 'Izin kamera ditolak browser. Aktifkan izin kamera di address bar atau pakai tombol "Foto / Upload QR".'
+    } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+      scannerError.value = 'Kamera tidak ditemukan di perangkat ini. Pakai tombol "Foto / Upload QR" atau ketik kode meja di bawah.'
+    } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+      scannerError.value = 'Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.'
+    } else {
+      scannerError.value = 'Gagal membuka kamera. Kamu tetap bisa pakai tombol "Foto / Upload QR" atau ketik kode meja di bawah.'
+    }
+  }
+}
+
+function triggerFileUpload() {
+  scannerError.value = ''
+  codeError.value = ''
+  if (qrFileInputRef.value) {
+    qrFileInputRef.value.value = ''
+    qrFileInputRef.value.click()
+  }
+}
+
+async function handleQrFileChange(event) {
+  const file = event.target?.files?.[0]
+  if (!file) return
+
+  scannerError.value = ''
+  codeError.value = ''
+  codeSuccess.value = ''
+  decodingFile.value = true
+
+  try {
+    const objectUrl = URL.createObjectURL(file)
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image()
+        el.onload = () => resolve(el)
+        el.onerror = reject
+        el.src = objectUrl
+      })
+
+      const maxDim = 1280
+      const largest = Math.max(img.width, img.height)
+      const scale = largest > maxDim ? maxDim / largest : 1
+      const width = Math.max(1, Math.round(img.width * scale))
+      const height = Math.max(1, Math.round(img.height * scale))
+
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      ctx.drawImage(img, 0, 0, width, height)
+      const imageData = ctx.getImageData(0, 0, width, height)
+      const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' })
+
+      if (decoded && decoded.data) {
+        await lookupTableByCode(decoded.data)
+      } else {
+        codeError.value = 'Kode QR tidak terbaca dari gambar. Pastikan gambar jelas, terang, dan tidak terpotong.'
+      }
+    } finally {
+      URL.revokeObjectURL(objectUrl)
+    }
+  } catch (err) {
+    console.error('Failed to decode QR image:', err)
+    codeError.value = 'Gagal membaca gambar QR. Coba ulangi atau ketik kode meja di bawah.'
+  } finally {
+    decodingFile.value = false
   }
 }
 
 function stopCamera() {
   showScanner.value = false
-  if (scanRaf) {
-    cancelAnimationFrame(scanRaf)
-    scanRaf = null
+  if (scanTimer) {
+    clearInterval(scanTimer)
+    scanTimer = null
   }
   if (mediaStream) {
     mediaStream.getTracks().forEach(track => track.stop())
     mediaStream = null
+  }
+  if (videoRef.value) {
+    videoRef.value.srcObject = null
   }
 }
 
@@ -305,9 +426,10 @@ function goBack() {
             <!-- Camera Preview when Active -->
             <div
               v-if="showScanner"
-              class="w-full max-w-[240px] aspect-square rounded-ds-lg overflow-hidden border-2 border-ds-inverse-primary bg-black relative"
+              class="w-full max-w-[260px] aspect-square rounded-ds-lg overflow-hidden border-2 border-ds-inverse-primary bg-black relative"
             >
-              <video ref="videoRef" playsinline muted class="w-full h-full object-cover"></video>
+              <video ref="videoRef" playsinline autoplay muted class="w-full h-full object-cover"></video>
+              <div class="pointer-events-none absolute inset-6 border-2 border-dashed border-ds-inverse-primary/80 rounded-ds-md"></div>
               <button
                 type="button"
                 @click="stopCamera"
@@ -329,19 +451,52 @@ function goBack() {
             <div class="flex flex-col gap-gutter-xs">
               <h3 class="font-title text-title-md text-ds-inverse-on-surface">Scan QR di Meja</h3>
               <p class="font-body text-body-sm text-ds-inverse-on-surface/90">
-                Arahkan kamera ke stiker QR di sudut meja untuk mengisi nomor meja otomatis.
+                {{ showScanner
+                  ? 'Arahkan stiker QR meja tepat di dalam kotak pemindai.'
+                  : 'Arahkan kamera ke stiker QR di sudut meja untuk mengisi nomor meja otomatis.' }}
               </p>
             </div>
 
-            <button
-              v-if="!showScanner"
-              type="button"
-              @click="startCamera"
-              class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-ds-primary-container text-ds-on-primary-container font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-ds-primary active:scale-95"
-            >
-              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">photo_camera</span>
-              <span>Buka Kamera Scan</span>
-            </button>
+            <div class="flex items-center justify-center gap-gutter-sm flex-wrap">
+              <button
+                v-if="!showScanner"
+                type="button"
+                @click="startCamera"
+                class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-ds-primary-container text-ds-on-primary-container font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-ds-primary active:scale-95"
+              >
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">photo_camera</span>
+                <span>Buka Kamera Scan</span>
+              </button>
+
+              <button
+                v-else
+                type="button"
+                @click="stopCamera"
+                class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-ds-inverse-on-surface/15 text-ds-inverse-on-surface border border-ds-inverse-on-surface/30 font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-ds-inverse-on-surface/25 active:scale-95"
+              >
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">videocam_off</span>
+                <span>Tutup Kamera</span>
+              </button>
+
+              <button
+                type="button"
+                :disabled="decodingFile"
+                @click="triggerFileUpload"
+                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-ds-inverse-on-surface/10 text-ds-inverse-on-surface border border-ds-inverse-on-surface/25 font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-ds-inverse-on-surface/20 active:scale-95 disabled:opacity-50"
+              >
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">upload_file</span>
+                <span>{{ decodingFile ? 'Membaca...' : 'Foto / Upload QR' }}</span>
+              </button>
+
+              <input
+                ref="qrFileInputRef"
+                type="file"
+                accept="image/*"
+                capture="environment"
+                class="hidden"
+                @change="handleQrFileChange"
+              />
+            </div>
 
             <p v-if="scannerError" class="font-body text-body-sm text-ds-inverse-primary">
               {{ scannerError }}
