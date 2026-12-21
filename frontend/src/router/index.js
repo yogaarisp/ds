@@ -161,6 +161,18 @@ const routes = [
         component: () => import('../views/customer/Cart.vue'),
         meta: { requiresAuth: false }
       },
+      {
+        path: 'table',
+        name: 'CustomerSelectTable',
+        component: () => import('../views/customer/SelectTable.vue'),
+        meta: { requiresAuth: false }
+      },
+      {
+        path: 'voucher',
+        name: 'CustomerVoucher',
+        component: () => import('../views/customer/Voucher.vue'),
+        meta: { requiresAuth: false }
+      },
     ]
   },
 ]

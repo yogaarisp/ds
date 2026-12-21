@@ -5,10 +5,14 @@ import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import CartPreviewModal from '@/components/CartPreviewModal.vue'
 import CombinationDetailModal from '@/components/CombinationDetailModal.vue'
+import DsButton from '@/components/customer/DsButton.vue'
+import DsChip from '@/components/customer/DsChip.vue'
+import DsCard from '@/components/customer/DsCard.vue'
+import DsMenuCard from '@/components/customer/DsMenuCard.vue'
+import DsFloatingCartBar from '@/components/customer/DsFloatingCartBar.vue'
 import api, { carouselApi } from '@/api'
 import { useRouter, useRoute } from 'vue-router'
 import Swal from 'sweetalert2'
-import LazyImage from '@/components/LazyImage.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -86,8 +90,8 @@ function openHelpModal() {
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
             </div>
             <div>
-              <span class="block text-xs font-bold text-slate-800">WhatsApp Kasir</span>
-              <span class="block text-[11px] text-slate-500">${phone}</span>
+              <span class="block font-title text-title-sm text-ds-on-surface">WhatsApp Kasir</span>
+              <span class="block font-body text-body-sm text-ds-on-surface-variant">${phone}</span>
             </div>
           </a>
         ` : ''}
@@ -98,13 +102,13 @@ function openHelpModal() {
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
             </div>
             <div>
-               <span class="block text-xs font-bold text-slate-800">Instagram Resmi</span>
-               <span class="block text-[11px] text-slate-500">@${instagram}</span>
+               <span class="block font-title text-title-sm text-ds-on-surface">Instagram Resmi</span>
+               <span class="block font-body text-body-sm text-ds-on-surface-variant">@${instagram}</span>
             </div>
           </a>
         ` : ''}
 
-        ${!phone && !instagram ? '<p class="text-xs text-slate-400 italic py-3 text-center">Kontak outlet belum tersedia.</p>' : ''}
+        ${!phone && !instagram ? '<p class="font-body text-body-sm text-ds-on-surface-variant italic py-3 text-center">Kontak outlet belum tersedia.</p>' : ''}
       </div>
     `,
     showConfirmButton: false,
@@ -112,7 +116,7 @@ function openHelpModal() {
     width: '320px',
     customClass: {
       popup: 'rounded-2xl p-0 overflow-hidden',
-      title: 'text-sm font-bold text-slate-800 pt-5',
+      title: 'font-title text-title-md text-ds-on-surface pt-5',
       htmlContainer: 'px-5 pb-5 pt-0 m-0',
       closeButton: 'focus:outline-none'
     }
@@ -127,19 +131,19 @@ function openVoucherModal() {
       title: 'Voucher Promo',
       html: `
         <div class="text-center py-2">
-          <p class="text-xs text-slate-600 mb-3">Tersedia <strong class="text-orange-600 font-bold">${count} voucher</strong> yang dapat digunakan pada pesananmu.</p>
-          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-600 text-left leading-relaxed">
+          <p class="font-body text-body-md text-ds-on-surface-variant mb-3">Tersedia <strong class="text-ds-primary font-semibold">${count} voucher</strong> yang dapat digunakan pada pesananmu.</p>
+          <div class="bg-ds-surface-low border border-ds-outline-variant rounded-xl p-3 font-body text-body-sm text-ds-on-surface-variant text-left leading-relaxed">
             💡 <strong>Info Penggunaan:</strong> Pilih menu favorit, lalu pilih voucher saat ringkasan pembayaran di keranjang.
           </div>
         </div>
       `,
       confirmButtonText: 'Buka Daftar Menu',
-      confirmButtonColor: '#F97316',
+      confirmButtonColor: '#A73400',
       width: '310px',
       customClass: {
         popup: 'rounded-2xl',
-        title: 'text-sm font-bold',
-        confirmButton: 'w-full py-2.5 rounded-xl text-xs font-bold'
+        title: 'font-title text-title-md',
+        confirmButton: 'w-full py-2.5 rounded-full font-label text-label-md'
       }
     }).then(res => {
       if (res.isConfirmed) {
@@ -150,21 +154,21 @@ function openVoucherModal() {
     Swal.fire({
       title: 'Voucher & Diskon',
       html: `
-        <p class="text-xs text-slate-600 mb-2 leading-relaxed">
+        <p class="font-body text-body-md text-ds-on-surface-variant mb-2 leading-relaxed">
           Masuk atau daftar akun untuk klaim voucher potongan harga dan simpan poin dari setiap transaksi.
         </p>
       `,
       showCancelButton: true,
       confirmButtonText: 'Masuk / Daftar',
       cancelButtonText: 'Tutup',
-      confirmButtonColor: '#F97316',
+      confirmButtonColor: '#A73400',
       cancelButtonColor: '#64748b',
       width: '310px',
       customClass: {
         popup: 'rounded-2xl',
-        title: 'text-sm font-bold',
-        confirmButton: 'px-4 py-2 rounded-xl text-xs font-bold',
-        cancelButton: 'px-4 py-2 rounded-xl text-xs font-medium'
+        title: 'font-title text-title-md',
+        confirmButton: 'px-4 py-2 rounded-full font-label text-label-md',
+        cancelButton: 'px-4 py-2 rounded-full font-label text-label-md'
       }
     }).then(res => {
       if (res.isConfirmed) {
@@ -190,6 +194,23 @@ function getPackagePcs(comb) {
   if (match) return parseInt(match[1])
   return null
 }
+
+function getMenuSubtitle(comb) {
+  const pcs = getPackagePcs(comb)
+  const parent = (comb?.parent_name || '').trim()
+  if (pcs && parent) return `${pcs} pcs · ${parent}`
+  if (pcs) return `${pcs} pcs · Kukus hangat`
+  if (parent) return parent
+  return 'Kukus hangat'
+}
+
+const quickCategories = [
+  { id: 'mix3', label: 'Mix 3 Varian' },
+  { id: 'mix5', label: 'Mix 5 Varian' },
+  { id: 'ciraso', label: 'Ciraso' },
+  { id: 'paket5', label: 'Paket 5 Pcs' },
+  { id: 'satuan', label: 'Paket Satuan' },
+]
 
 function openDetail(comb) {
   selectedCombination.value = {
@@ -257,14 +278,14 @@ function changeTable() {
     showCancelButton: true,
     confirmButtonText: 'Ya, Ganti',
     cancelButtonText: 'Batal',
-    confirmButtonColor: '#F97316',
+    confirmButtonColor: '#A73400',
     cancelButtonColor: '#64748b',
     width: '300px',
     customClass: {
       popup: 'rounded-2xl',
-      title: 'text-sm font-bold',
-      confirmButton: 'px-4 py-2 text-xs rounded-xl font-bold',
-      cancelButton: 'px-4 py-2 text-xs rounded-xl'
+      title: 'font-title text-title-md',
+      confirmButton: 'px-4 py-2 rounded-full font-label text-label-md',
+      cancelButton: 'px-4 py-2 rounded-full font-label text-label-md'
     }
   }).then((result) => {
     if (result.isConfirmed) {
@@ -276,7 +297,7 @@ function changeTable() {
         timer: 1600,
         showConfirmButton: false,
         width: '280px',
-        customClass: { popup: 'rounded-2xl', title: 'text-sm font-bold' }
+        customClass: { popup: 'rounded-2xl', title: 'font-title text-title-md' }
       })
     }
   })
@@ -287,18 +308,18 @@ function promptManualTable() {
   Swal.fire({
     title: 'Makan di Tempat',
     html: `
-      <div class="text-left text-xs text-slate-600 space-y-2">
+      <div class="text-left font-body text-body-md text-ds-on-surface-variant space-y-2">
         <p>Silakan <strong>scan kode QR</strong> di meja untuk menghubungkan pesanan langsung.</p>
         <p class="text-slate-400">Atau kamu bisa memilih menu terlebih dahulu sekarang.</p>
       </div>
     `,
     confirmButtonText: 'Pilih Menu',
-    confirmButtonColor: '#F97316',
+    confirmButtonColor: '#A73400',
     width: '300px',
     customClass: {
       popup: 'rounded-2xl',
-      title: 'text-sm font-bold',
-      confirmButton: 'w-full py-2.5 text-xs rounded-xl font-bold'
+      title: 'font-title text-title-md',
+      confirmButton: 'w-full py-2.5 rounded-full font-label text-label-md'
     }
   }).then(res => {
     if (res.isConfirmed) {
@@ -321,12 +342,8 @@ function stopCarousel() {
 }
 
 function formatCurrency(value) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }).format(value || 0)
+  const num = Math.round(Number(value) || 0)
+  return 'Rp' + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 }
 
 onMounted(async () => {
@@ -400,502 +417,402 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 dark:bg-slate-900 pb-28 text-slate-800 dark:text-slate-100 transition-colors">
-    <div class="max-w-md mx-auto">
+  <div class="min-h-screen max-w-md mx-auto bg-ds-surface text-ds-on-surface font-body flex flex-col ds-motion transition-colors">
 
-      <!-- ══════════════════════════════════════════
-           1. TOP APP BAR (Clean, Monochrome + Single Orange Accent)
-      ══════════════════════════════════════════ -->
-      <header class="sticky top-0 z-30 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-4 pt-3 pb-2.5 border-b border-slate-200/50 dark:border-slate-800">
-        <div class="flex items-center justify-between gap-3">
-          
-          <!-- Brand & Context -->
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div v-if="settingsStore.storeLogo && !logoError" class="w-8 h-8 rounded-lg overflow-hidden bg-white dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 shrink-0">
-              <img :src="settingsStore.storeLogo" @error="logoError = true" class="w-full h-full object-contain" alt="Logo" />
-            </div>
-            <div v-else class="w-8 h-8 rounded-lg bg-slate-900 text-white font-bold flex items-center justify-center shrink-0 text-xs">
-              {{ settingsStore.storeName ? settingsStore.storeName.charAt(0) : 'D' }}
-            </div>
-
-            <div class="flex flex-col min-w-0">
-              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">
-                {{ settingsStore.storeName }}
-              </span>
-              <span class="text-sm font-bold text-slate-800 dark:text-gray-100 truncate leading-tight">
-                <template v-if="authStore.isAuthenticated">
-                  Hai, {{ userFirstName || 'Pelanggan' }} 👋
-                </template>
-                <template v-else-if="cartStore.hasTable">
-                  {{ cartStore.tableName }}
-                </template>
-                <template v-else>
-                  Selamat Datang
-                </template>
-              </span>
-            </div>
-          </div>
-
-          <!-- Actions: Table Pill or Login + Help -->
-          <div class="flex items-center gap-2 shrink-0">
-            
-            <!-- Table Pill (Clean & Subtle) -->
-            <button 
-              v-if="cartStore.hasTable" 
-              @click="changeTable"
-              class="flex items-center gap-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 px-2.5 py-1 rounded-full text-xs font-semibold hover:border-orange-300 transition-colors active:scale-95"
-            >
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              <span>{{ cartStore.tableName }}</span>
-              <span class="text-[10px] text-slate-400 hover:text-orange-500">Ubah</span>
-            </button>
-
-            <!-- Login Link if Guest -->
-            <router-link 
-              v-else-if="!authStore.isAuthenticated" 
-              to="/customer/login" 
-              class="bg-orange-500 hover:bg-orange-600 text-white px-3 py-1 rounded-full text-xs font-semibold shadow-xs active:scale-95 transition-all"
-            >
-              Masuk
-            </router-link>
-
-            <!-- WhatsApp / Help Trigger -->
-            <button 
-              @click="openHelpModal" 
-              aria-label="Kontak dan Bantuan"
-              class="w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-orange-500 active:scale-90 transition-all"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </button>
-
-          </div>
-        </div>
-      </header>
-
-
-      <!-- ══════════════════════════════════════════
-           2. CONTEXT BAR (Clean, Calm & Unified)
-      ══════════════════════════════════════════ -->
-      <section class="px-4 mt-2.5">
-        
-        <!-- CASE A: LOGGED IN USER -->
-        <div 
-          v-if="authStore.isAuthenticated"
-          class="bg-white dark:bg-slate-800 rounded-2xl p-3 border border-slate-200/70 dark:border-slate-700/80 flex items-center justify-between gap-3 shadow-xs"
+    <!-- ══════════════════════════════════════════
+         1. TOP HEADER (Solid Surface + Hairline)
+    ══════════════════════════════════════════ -->
+    <header class="sticky top-0 z-20 bg-ds-surface border-b border-ds-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <div
+          v-if="settingsStore.storeLogo && !logoError"
+          class="w-10 h-10 rounded-ds-md bg-ds-surface-lowest border border-ds-outline-variant flex items-center justify-center overflow-hidden p-1 shrink-0"
         >
-          <!-- User info -->
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200/60 dark:border-slate-600">
-              {{ userFirstName ? userFirstName.charAt(0).toUpperCase() : 'M' }}
+          <img
+            :src="settingsStore.storeLogo"
+            @error="logoError = true"
+            class="w-full h-full object-contain"
+            :alt="settingsStore.storeName"
+          />
+        </div>
+        <div
+          v-else
+          class="w-10 h-10 rounded-ds-md bg-ds-primary flex items-center justify-center shrink-0"
+        >
+          <span class="material-symbols-outlined ms-filled text-ds-on-primary text-headline-md" aria-hidden="true">ramen_dining</span>
+        </div>
+
+        <div class="min-w-0">
+          <p class="font-label text-label-sm text-ds-primary tracking-wider uppercase truncate">
+            {{ settingsStore.storeName }}
+          </p>
+          <h1 class="font-title text-title-md text-ds-on-surface truncate leading-tight">
+            <template v-if="authStore.isAuthenticated">
+              Hai, {{ userFirstName || 'Pelanggan' }}
+            </template>
+            <template v-else-if="cartStore.hasTable">
+              {{ cartStore.tableName }}
+            </template>
+            <template v-else>
+              Hangat dari kukusan
+            </template>
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <DsButton
+          variant="icon"
+          size="sm"
+          aria-label="Bantuan pesanan"
+          @click="openHelpModal"
+        >
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">help_outline</span>
+        </DsButton>
+
+        <DsButton
+          v-if="!authStore.isAuthenticated"
+          variant="secondary"
+          size="sm"
+          to="/customer/login"
+        >
+          <span>Masuk</span>
+        </DsButton>
+
+        <DsButton
+          v-else
+          variant="tonal"
+          size="sm"
+          to="/customer/profil"
+          aria-label="Poin member"
+        >
+          <span class="material-symbols-outlined ms-filled text-title-sm" aria-hidden="true">star</span>
+          <span class="tabular-nums">{{ user?.points ?? authStore.user?.points ?? 0 }}</span>
+        </DsButton>
+      </div>
+    </header>
+
+    <!-- ══════════════════════════════════════════
+         MAIN CONTENT
+    ══════════════════════════════════════════ -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-6 flex flex-col gap-section">
+
+      <!-- 2. Dine-in / Takeaway Mode Bar -->
+      <section aria-label="Mode Pemesanan">
+        <!-- CASE A: TABLE ACTIVE (Dine-in selected) -->
+        <DsCard
+          v-if="cartStore.hasTable"
+          variant="interactive"
+          radius="md"
+          padding="md"
+          class="flex items-center justify-between gap-gutter-md cursor-pointer"
+          role="button"
+          tabindex="0"
+          @click="router.push('/customer/table')"
+          @keydown.enter="router.push('/customer/table')"
+        >
+          <div class="flex items-center gap-gutter-md min-w-0">
+            <div class="w-9 h-9 rounded-ds bg-ds-surface-lowest border border-ds-outline-variant flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-ds-primary text-title-md" aria-hidden="true">table_restaurant</span>
             </div>
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="text-xs font-bold text-slate-800 dark:text-gray-100 truncate">
-                  {{ user?.name || authStore.user?.name || 'Member Setia' }}
-                </span>
-              </div>
-              <p class="text-[10px] text-slate-400 truncate">
-                <template v-if="cartStore.hasTable">
-                  Dine-in di {{ cartStore.tableName }}
-                </template>
-                <template v-else>
-                  Member Aktif
-                </template>
+              <p class="font-title text-title-sm text-ds-on-surface truncate">
+                Dine-in · {{ cartStore.tableName }}
+              </p>
+              <p class="font-body text-body-sm text-ds-on-surface-variant truncate">
+                Pesanan diantar langsung ke meja
               </p>
             </div>
           </div>
 
-          <!-- Neutral Loyalty Chips -->
-          <div class="flex items-center gap-1.5 shrink-0">
-            <div class="flex items-center gap-1 bg-slate-50 dark:bg-slate-700/50 border border-slate-200/60 dark:border-slate-600 px-2 py-1 rounded-xl text-slate-700 dark:text-slate-200">
-              <span class="text-[10px] text-orange-500 font-bold">★</span>
-              <span class="text-xs font-bold">{{ user?.points ?? authStore.user?.points ?? 0 }}</span>
-              <span class="text-[9px] text-slate-400">pts</span>
-            </div>
+          <DsButton variant="primary" size="sm" @click.stop="router.push('/customer/table')">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">sync</span>
+            <span>Ganti Meja</span>
+          </DsButton>
+        </DsCard>
 
-            <button 
-              @click="openVoucherModal" 
-              class="flex items-center gap-1 bg-slate-50 dark:bg-slate-700/50 border border-slate-200/60 dark:border-slate-600 px-2 py-1 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-all"
-            >
-              <span class="text-[10px] text-slate-500">🎟️</span>
-              <span class="text-xs font-bold">{{ user?.coupons_count ?? authStore.user?.coupons_count ?? 0 }}</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- CASE B: GUEST WITH TABLE -->
-        <div 
-          v-else-if="cartStore.hasTable"
-          class="bg-white dark:bg-slate-800 rounded-2xl p-3 border border-slate-200/70 dark:border-slate-700/80 shadow-xs flex items-center justify-between"
-        >
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10V7h18v3m-3 0v11M6 10v11m-3-11h18" />
-              </svg>
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Makan di Tempat</span>
-              </div>
-              <h3 class="text-xs font-bold text-slate-800 dark:text-gray-100 leading-tight">
-                {{ cartStore.tableName }}
-              </h3>
-            </div>
-          </div>
-          
-          <button 
-            @click="changeTable"
-            class="text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-300 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 active:scale-95 transition-all"
-          >
-            Ganti Meja
-          </button>
-        </div>
-
-        <!-- CASE C: GUEST WITHOUT TABLE -->
-        <div 
+        <!-- CASE B: NO TABLE YET -->
+        <DsCard
           v-else
-          class="bg-white dark:bg-slate-800 rounded-2xl p-3 border border-slate-200/70 dark:border-slate-700/80 shadow-xs flex items-center justify-between gap-2"
+          variant="interactive"
+          radius="md"
+          padding="md"
+          class="flex items-center justify-between gap-gutter-md cursor-pointer"
+          role="button"
+          tabindex="0"
+          @click="router.push('/customer/table')"
+          @keydown.enter="router.push('/customer/table')"
         >
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
+          <div class="flex items-center gap-gutter-md min-w-0">
+            <div class="w-9 h-9 rounded-ds bg-ds-surface-lowest border border-ds-outline-variant flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-ds-primary text-title-md" aria-hidden="true">table_restaurant</span>
             </div>
-            <div>
-              <h4 class="text-xs font-bold text-slate-800 dark:text-gray-100 leading-tight">
-                Sedang di Resto?
-              </h4>
-              <p class="text-[10px] text-slate-400">
-                Scan QR meja atau pesan takeaway
+            <div class="min-w-0">
+              <p class="font-title text-title-sm text-ds-on-surface truncate">
+                Dine-in · Belum pilih meja
+              </p>
+              <p class="font-body text-body-sm text-ds-on-surface-variant">
+                Scan QR meja atau ganti ke Takeaway
               </p>
             </div>
           </div>
 
-          <button 
-            @click="promptManualTable"
-            class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 px-3 py-1.5 rounded-xl active:scale-95 transition-all"
-          >
-            Pilih Meja
-          </button>
-        </div>
-
+          <DsButton variant="primary" size="sm" @click.stop="router.push('/customer/table')">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">qr_code_scanner</span>
+            <span>Pilih Meja</span>
+          </DsButton>
+        </DsCard>
       </section>
 
-
-      <!-- ══════════════════════════════════════════
-           3. INSET PROMO CAROUSEL (Subtle & Breathable)
-      ══════════════════════════════════════════ -->
-      <section v-if="loadingSlides || slides.length > 0" class="px-4 mt-3">
-        <!-- Skeleton when initial load and no cached slides -->
-        <div 
-          v-if="loadingSlides && slides.length === 0" 
-          class="h-[185px] w-full rounded-2xl bg-slate-200/70 dark:bg-slate-800 animate-pulse border border-slate-200/60 dark:border-slate-800 flex items-center justify-center text-slate-400 text-xs"
+      <!-- 3. Hero Promo Banner / Carousel -->
+      <section aria-label="Promo Unggulan">
+        <!-- Skeleton Loading -->
+        <div
+          v-if="loadingSlides && slides.length === 0"
+          class="h-48 w-full rounded-ds-lg bg-ds-surface-high border border-ds-outline-variant animate-pulse flex items-center justify-center"
         >
-          Memuat Promo...
+          <span class="font-body text-body-sm text-ds-on-surface-variant">Memuat promo...</span>
         </div>
 
         <!-- Real Slides from Database -->
-        <div v-else-if="slides.length > 0" class="relative h-[185px] w-full rounded-2xl overflow-hidden shadow-xs border border-slate-200/70 dark:border-slate-800 bg-slate-900">
-          
-          <!-- Slides -->
-          <div 
-            v-for="(slide, index) in slides" 
+        <div
+          v-else-if="slides.length > 0"
+          class="relative h-48 w-full rounded-ds-lg overflow-hidden border border-ds-outline-variant bg-ds-inverse-surface"
+        >
+          <div
+            v-for="(slide, index) in slides"
             :key="slide.id || index"
             class="absolute inset-0 transition-opacity duration-500 ease-in-out"
             :class="index === currentSlide ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'"
           >
-            <img 
-              :src="getSlideImageUrl(slide)" 
-              class="w-full h-full object-cover" 
-              alt="Promo Slide"
-            >
-            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
+            <img
+              :src="getSlideImageUrl(slide)"
+              :alt="slide.title || 'Promo Dimsum Sarang'"
+              class="w-full h-full object-cover block"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-ds-inverse-surface via-ds-inverse-surface/65 to-transparent"></div>
 
-            <div class="absolute inset-0 flex flex-col justify-end p-4 text-white z-20">
-              <div v-if="slide.period_text" class="mb-1">
-                <span class="bg-white/20 backdrop-blur-md px-2 py-0.5 rounded text-[9px] font-semibold text-slate-200">
+            <div class="absolute inset-x-0 bottom-0 p-gutter-lg flex items-end justify-between gap-gutter-md z-20">
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span
+                  v-if="slide.period_text"
+                  class="inline-flex w-fit items-center px-gutter-sm py-gutter-xs rounded-full bg-ds-primary-container text-ds-on-primary-container font-label text-label-md"
+                >
                   {{ slide.period_text }}
                 </span>
+                <h2 class="font-display text-display-lg-mobile text-ds-inverse-on-surface leading-tight line-clamp-2">
+                  {{ slide.title }}
+                </h2>
+                <p
+                  v-if="slide.subtitle"
+                  class="font-body text-body-sm text-ds-inverse-on-surface/90 line-clamp-1"
+                >
+                  {{ slide.subtitle }}
+                </p>
               </div>
 
-              <h2 class="text-base sm:text-lg font-bold leading-tight drop-shadow-sm mb-1 line-clamp-2">
-                {{ slide.title }}
-              </h2>
-
-              <p v-if="slide.subtitle" class="text-[11px] text-slate-300 line-clamp-1 opacity-90">
-                {{ slide.subtitle }}
-              </p>
+              <DsButton variant="primary" size="md" to="/customer/menu">
+                <span>Pesan</span>
+              </DsButton>
             </div>
           </div>
 
-          <!-- Subtle Dots -->
-          <div v-if="slides.length > 1" class="absolute bottom-3 right-4 flex items-center gap-1.5 z-20">
-            <button 
-              v-for="(slide, index) in slides" 
+          <!-- Slide Indicator Dots -->
+          <div v-if="slides.length > 1" class="absolute top-3 right-3 flex items-center gap-1.5 z-20">
+            <button
+              v-for="(slide, index) in slides"
               :key="'dot-' + index"
+              type="button"
+              :aria-label="'Slide ' + (index + 1)"
               @click="currentSlide = index"
-              class="h-1 rounded-full transition-all duration-200"
-              :class="index === currentSlide ? 'w-4 bg-white' : 'w-1 bg-white/40'"
+              class="h-1.5 rounded-full transition-all duration-200"
+              :class="index === currentSlide ? 'w-5 bg-ds-inverse-on-surface' : 'w-1.5 bg-ds-inverse-on-surface/50'"
             ></button>
           </div>
-
         </div>
-      </section>
 
-
-      <!-- ══════════════════════════════════════════
-           4. QUICK SHORTCUTS (Unified Neutral Palette)
-      ══════════════════════════════════════════ -->
-      <section class="px-4 mt-3.5">
-        <div class="grid grid-cols-4 gap-2">
-          
-          <!-- Shortcut 1: Menu -->
-          <router-link 
-            to="/customer/menu" 
-            class="flex flex-col items-center gap-1.5 py-2.5 px-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 hover:border-orange-300 transition-all active:scale-95"
-          >
-            <div class="w-9 h-9 rounded-lg bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
-                <path d="M11 2a1 1 0 011 1v1h7a1 1 0 011 1v14a1 1 0 01-1 1h-7v1a1 1 0 11-2 0v-1H3a1 1 0 01-1-1V5a1 1 0 011-1h7V3a1 1 0 011-1zm-1 4H4v12h6V6zm2 12h6V6h-6v12z"/>
-              </svg>
-            </div>
-            <span class="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-              Menu
+        <!-- Fallback Promo Banner (if no active slides in DB) -->
+        <div
+          v-else
+          class="relative h-44 rounded-ds-lg overflow-hidden border border-ds-outline-variant bg-ds-inverse-surface p-gutter-lg flex items-end justify-between gap-gutter-md"
+        >
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <span class="inline-flex w-fit items-center px-gutter-sm py-gutter-xs rounded-full bg-ds-primary-container text-ds-on-primary-container font-label text-label-md">
+              Menu Favorit · Hangat
             </span>
-          </router-link>
-
-          <!-- Shortcut 2: Paket Hemat -->
-          <router-link 
-            to="/customer/menu" 
-            class="flex flex-col items-center gap-1.5 py-2.5 px-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 hover:border-orange-300 transition-all active:scale-95"
-          >
-            <div class="w-9 h-9 rounded-lg bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
-                <path d="M9.375 3a1.875 1.875 0 000 3.75h1.875v4.5H3.75A1.875 1.875 0 011.875 9.375v-1.5A1.875 1.875 0 013.75 6h5.625V3z" />
-                <path d="M12.75 6.75h1.875a1.875 1.875 0 011.875 1.875v1.5a1.875 1.875 0 01-1.875 1.875H12.75V6.75z" />
-                <path fill-rule="evenodd" d="M1.5 13.5A1.5 1.5 0 013 12h18a1.5 1.5 0 011.5 1.5v6A1.5 1.5 0 0121 21H3a1.5 1.5 0 01-1.5-1.5v-6z" clip-rule="evenodd" />
-              </svg>
-            </div>
-            <span class="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-              Paket
-            </span>
-          </router-link>
-
-          <!-- Shortcut 3: Voucher -->
-          <button 
-            @click="openVoucherModal" 
-            class="flex flex-col items-center gap-1.5 py-2.5 px-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 hover:border-orange-300 transition-all active:scale-95"
-          >
-            <div class="w-9 h-9 rounded-lg bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
-                <path fill-rule="evenodd" d="M1.5 6.375c0-1.036.84-1.875 1.875-1.875h17.25c1.035 0 1.875.84 1.875 1.875v3.026a.75.75 0 01-.375.65 2.249 2.249 0 000 3.898.75.75 0 01.375.65v3.026c0 1.035-.84 1.875-1.875 1.875H3.375A1.875 1.875 0 011.5 17.625v-3.026a.75.75 0 01.374-.65 2.249 2.249 0 000-3.898.75.75 0 01-.374-.65V6.375z" clip-rule="evenodd" />
-              </svg>
-            </div>
-            <span class="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-              Voucher
-            </span>
-          </button>
-
-          <!-- Shortcut 4: Bantuan -->
-          <button 
-            @click="openHelpModal" 
-            class="flex flex-col items-center gap-1.5 py-2.5 px-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 hover:border-orange-300 transition-all active:scale-95"
-          >
-            <div class="w-9 h-9 rounded-lg bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
-                <path fill-rule="evenodd" d="M4.848 2.771A49.144 49.144 0 0112 2.25c2.43 0 4.817.177 7.152.52 1.28.187 2.26 1.264 2.33 2.553a48.56 48.56 0 010 13.354c-.07 1.29-1.05 2.366-2.33 2.553a49.18 49.18 0 01-4.717.472A8.995 8.995 0 0012 19.5c-.868 0-1.705.123-2.435.352a49.198 49.198 0 01-4.717-.472c-1.28-.187-2.26-1.264-2.33-2.553a48.56 48.56 0 010-13.354c.07-1.29 1.05-2.366 2.33-2.553z" clip-rule="evenodd" />
-              </svg>
-            </div>
-            <span class="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-              Bantuan
-            </span>
-          </button>
-
-        </div>
-      </section>
-
-
-      <!-- ══════════════════════════════════════════
-           5. MENU TERLARIS (Clean Cards)
-      ══════════════════════════════════════════ -->
-      <section class="mt-5 px-4">
-        
-        <!-- Header -->
-        <div class="flex items-center justify-between mb-2.5">
-          <div>
-            <h2 class="text-sm font-bold text-slate-800 dark:text-gray-100 leading-none">
-              Menu Terlaris
+            <h2 class="font-display text-display-lg-mobile text-ds-inverse-on-surface leading-tight">
+              Paket Kukus Komplit
             </h2>
-            <p class="text-[10px] text-slate-400 mt-0.5">
-              Pilihan favorit pelanggan
+            <p class="font-body text-body-sm text-ds-inverse-on-surface/90">
+              Mix varian hangat + chili oil spesial.
             </p>
           </div>
+          <DsButton variant="primary" size="md" to="/customer/menu">
+            <span>Pesan</span>
+          </DsButton>
+        </div>
+      </section>
 
-          <router-link 
-            to="/customer/menu" 
-            class="text-xs font-semibold text-orange-600 hover:text-orange-700 dark:text-orange-400 active:scale-95 transition-all"
+      <!-- 4. Quick Category & Promo Chips -->
+      <section aria-label="Kategori Cepat" class="-mx-page-margin">
+        <div class="flex items-center gap-gutter-sm overflow-x-auto no-scrollbar px-page-margin py-gutter-xs">
+          <DsChip
+            variant="with-icon"
+            icon="confirmation_number"
+            to="/customer/voucher"
           >
-            Lihat Semua →
+            <span>Voucher</span>
+            <span
+              v-if="authStore.isAuthenticated && (user?.coupons_count ?? authStore.user?.coupons_count ?? 0) > 0"
+              class="tabular-nums"
+            >
+              ({{ user?.coupons_count ?? authStore.user?.coupons_count }})
+            </span>
+          </DsChip>
+
+          <DsChip
+            v-for="cat in quickCategories"
+            :key="cat.id"
+            variant="action"
+            :to="{ path: '/customer/menu', query: { category: cat.id } }"
+          >
+            <span>{{ cat.label }}</span>
+          </DsChip>
+        </div>
+      </section>
+
+      <!-- 5. Menu Terlaris 2-Column Grid -->
+      <section aria-label="Menu Terlaris" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div>
+            <h2 class="font-title text-headline-md text-ds-on-surface leading-tight">Menu Terlaris</h2>
+            <p class="font-body text-body-sm text-ds-on-surface-variant">Pilihan favorit pelanggan hari ini</p>
+          </div>
+          <router-link
+            to="/customer/menu"
+            class="font-label text-label-md text-ds-primary inline-flex items-center gap-gutter-xs shrink-0 hover:underline"
+          >
+            <span>Lihat Semua</span>
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
           </router-link>
         </div>
 
-        <!-- Cards Scroll -->
-        <div class="flex gap-3 overflow-x-auto hide-scrollbar -mx-4 px-4 pb-1">
-          
-          <template v-if="loadingPopular">
-            <div v-for="i in 3" :key="'skel-' + i" class="min-w-[145px] max-w-[145px] bg-white dark:bg-slate-800 rounded-2xl p-2 border border-slate-200/60 dark:border-slate-700/60 animate-pulse">
-              <div class="h-24 bg-slate-200 dark:bg-slate-700 rounded-xl mb-2"></div>
-              <div class="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-10 mb-1"></div>
-              <div class="h-3 bg-slate-200 dark:bg-slate-700 rounded w-24 mb-2"></div>
-              <div class="h-4 bg-slate-200 dark:bg-slate-700 rounded w-16"></div>
-            </div>
-          </template>
-
-          <template v-else-if="popularPackages.length > 0">
-            <div 
-              v-for="comb in popularPackages" 
-              :key="comb.id"
-              @click="openDetail(comb)"
-              class="min-w-[145px] max-w-[145px] bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 p-2 flex flex-col justify-between group cursor-pointer active:scale-98 transition-all"
-            >
-              <!-- Image Container -->
-              <div class="h-24 rounded-xl overflow-hidden relative bg-slate-100 dark:bg-slate-700">
-                <LazyImage 
-                  v-if="comb.display_image"
-                  :src="comb.display_image" 
-                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
-                  alt="Menu" 
-                />
-                <div v-else class="w-full h-full flex items-center justify-center text-2xl">
-                  🥟
-                </div>
-
-                <!-- Pcs Badge (5 pcs / 10 pcs) -->
-                <div v-if="getPackagePcs(comb)" class="absolute top-1 left-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs text-orange-600 dark:text-orange-400 font-bold px-1.5 py-0.5 rounded-md text-[9px] shadow-xs">
-                  {{ getPackagePcs(comb) }} pcs
-                </div>
-
-                <div v-if="comb.total_sold > 0" class="absolute bottom-1 right-1 bg-black/60 backdrop-blur-xs text-white px-1.5 py-0.5 rounded text-[8px] font-medium">
-                  {{ comb.total_sold }}+ terjual
-                </div>
+        <!-- Skeleton Grid -->
+        <div v-if="loadingPopular" class="grid grid-cols-2 gap-gutter-md">
+          <div
+            v-for="i in 4"
+            :key="'skel-' + i"
+            class="bg-ds-surface-lowest rounded-ds-lg border border-ds-outline-variant overflow-hidden animate-pulse"
+          >
+            <div class="h-28 bg-ds-surface-high"></div>
+            <div class="p-gutter-md flex flex-col gap-2">
+              <div class="h-3.5 bg-ds-surface-high rounded w-3/4"></div>
+              <div class="h-3 bg-ds-surface-container rounded w-1/2"></div>
+              <div class="flex items-center justify-between pt-2">
+                <div class="h-4 bg-ds-surface-high rounded w-16"></div>
+                <div class="w-8 h-8 rounded-full bg-ds-surface-container"></div>
               </div>
-
-              <!-- Product Info -->
-              <div class="pt-2 px-0.5">
-                <div class="flex items-center justify-between gap-1 mb-0.5">
-                  <span class="text-[8px] font-semibold text-slate-400 uppercase tracking-wider block truncate">
-                    {{ comb.parent_name || 'Paket' }}
-                  </span>
-                  <span v-if="getPackagePcs(comb)" class="text-[9px] font-bold text-orange-600 dark:text-orange-400 shrink-0">
-                    {{ getPackagePcs(comb) }} pcs
-                  </span>
-                </div>
-                <h3 class="font-bold text-slate-800 dark:text-gray-100 text-xs truncate">
-                  {{ comb.display_name }}
-                </h3>
-
-                <!-- Price & Add Button -->
-                <div class="flex items-center justify-between mt-2 pt-1 border-t border-slate-100 dark:border-slate-700/60">
-                  <span class="text-xs font-bold text-slate-900 dark:text-gray-100">
-                    {{ formatCurrency(comb.final_price || comb.base_price) }}
-                  </span>
-
-                  <button 
-                    :id="'popular-add-btn-' + comb.id"
-                    @click="addPackageToCart(comb, $event)"
-                    title="Tambah ke keranjang"
-                    class="w-6 h-6 rounded-full bg-slate-900 hover:bg-orange-500 text-white flex items-center justify-center active:scale-90 transition-all shrink-0"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
             </div>
-          </template>
-
-          <div v-else class="w-full text-center py-5 text-slate-400 text-xs">
-            Belum ada menu terlaris.
           </div>
-
         </div>
 
+        <!-- Popular Items Grid -->
+        <div v-else-if="popularPackages.length > 0" class="grid grid-cols-2 gap-gutter-md items-stretch">
+          <DsMenuCard
+            v-for="(comb, idx) in popularPackages"
+            :key="comb.id"
+            :image="comb.display_image"
+            :title="comb.display_name"
+            :subtitle="getMenuSubtitle(comb)"
+            :price-text="formatCurrency(comb.final_price || comb.base_price)"
+            :badge="idx === 0 ? 'Terlaris' : ''"
+            :add-button-id="'popular-add-btn-' + comb.id"
+            :add-aria-label="'Tambah ' + comb.display_name"
+            @select="openDetail(comb)"
+            @add="addPackageToCart(comb, $event)"
+          />
+        </div>
+
+        <!-- Empty State -->
+        <DsCard v-else variant="low" radius="lg" padding="lg" class="text-center">
+          <p class="font-body text-body-sm text-ds-on-surface-variant">
+            Belum ada menu terlaris saat ini.
+          </p>
+        </DsCard>
       </section>
 
-
-      <!-- ══════════════════════════════════════════
-           6. BOTTOM CARD (Clean & Non-Loud)
-      ══════════════════════════════════════════ -->
-      <section class="px-4 mt-4">
-        
-        <!-- CASE 1: FOR LOGGED IN USERS -->
-        <div 
+      <!-- 6. Compact Member Perk Strip -->
+      <section aria-label="Member Outlet">
+        <!-- CASE 1: LOGGED IN MEMBER -->
+        <DsCard
           v-if="authStore.isAuthenticated"
-          class="bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 rounded-2xl p-4 shadow-xs"
+          variant="low"
+          radius="md"
+          padding="md"
+          class="flex flex-col gap-gutter-md"
         >
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold text-slate-800 dark:text-gray-100">Member Loyalty</span>
-            <span class="text-[10px] text-slate-400">ID #{{ user?.id || authStore.user?.id || '001' }}</span>
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-full bg-ds-surface-high flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined ms-filled text-ds-primary text-title-md" aria-hidden="true">loyalty</span>
+              </div>
+              <div class="min-w-0">
+                <p class="font-title text-title-sm text-ds-on-surface truncate">
+                  Member {{ user?.name || authStore.user?.name || 'Setia' }}
+                </p>
+                <p class="font-body text-body-sm text-ds-on-surface-variant tabular-nums">
+                  {{ user?.points ?? authStore.user?.points ?? 0 }} poin · {{ user?.coupons_count ?? authStore.user?.coupons_count ?? 0 }} voucher
+                </p>
+              </div>
+            </div>
+
+            <DsButton variant="secondary" size="sm" to="/customer/voucher">
+              <span>Voucher</span>
+            </DsButton>
           </div>
 
-          <div class="flex items-baseline gap-1 mb-1">
-            <span class="text-2xl font-black text-slate-900 dark:text-gray-100">{{ user?.points ?? authStore.user?.points ?? 0 }}</span>
-            <span class="text-xs font-medium text-slate-500">Poin Aktif</span>
-          </div>
-          <p class="text-[11px] text-slate-400 leading-tight mb-3">
-            Poin otomatis bertambah di setiap transaksi dan dapat digunakan untuk potongan belanja.
-          </p>
-
-          <div class="pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
-            <router-link to="/customer/order" class="text-xs font-semibold text-orange-600 hover:text-orange-700 dark:text-orange-400">
-              Riwayat Pesanan →
+          <div class="pt-gutter-sm border-t border-ds-outline-variant/60 flex items-center justify-between">
+            <router-link
+              to="/customer/order"
+              class="font-label text-label-md text-ds-primary inline-flex items-center gap-gutter-xs hover:underline"
+            >
+              <span>Riwayat Pesanan</span>
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
             </router-link>
-            <router-link to="/customer/settings" class="text-xs text-slate-400 hover:text-slate-600">
-              Pengaturan Akun
+            <router-link
+              to="/customer/settings"
+              class="font-body text-body-sm text-ds-on-surface-variant hover:text-ds-primary"
+            >
+              Pengaturan
             </router-link>
           </div>
-        </div>
+        </DsCard>
 
-        <!-- CASE 2: FOR GUESTS -->
-        <div 
+        <!-- CASE 2: GUEST STRIP -->
+        <DsCard
           v-else
-          class="bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 rounded-2xl p-4 shadow-xs"
+          variant="low"
+          radius="md"
+          padding="md"
+          class="flex items-center justify-between gap-gutter-md"
         >
-          <h3 class="text-xs font-bold text-slate-800 dark:text-gray-100 mb-1">
-            Gabung Member Outlet
-          </h3>
-          <p class="text-[11px] text-slate-500 leading-relaxed mb-3">
-            Kumpulkan poin di setiap transaksi dan nikmati voucher potongan belanja khusus pengguna terdaftar.
-          </p>
-
-          <div class="flex items-center gap-2">
-            <router-link 
-              to="/customer/register" 
-              class="flex-1 text-center bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs py-2 rounded-xl active:scale-95 transition-all"
-            >
-              Daftar Akun
-            </router-link>
-
-            <router-link 
-              to="/customer/login" 
-              class="text-center bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 font-semibold text-xs py-2 px-4 rounded-xl active:scale-95 transition-all"
-            >
-              Masuk
-            </router-link>
+          <div class="flex items-center gap-gutter-md min-w-0">
+            <div class="w-9 h-9 rounded-full bg-ds-surface-high flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-ds-primary text-title-md" aria-hidden="true">loyalty</span>
+            </div>
+            <div class="min-w-0">
+              <p class="font-title text-title-sm text-ds-on-surface truncate">Gabung Member Sarang</p>
+              <p class="font-body text-body-sm text-ds-on-surface-variant truncate">Kumpulkan poin &amp; klaim voucher</p>
+            </div>
           </div>
-        </div>
 
+          <DsButton variant="secondary" size="sm" to="/customer/register">
+            <span>Daftar</span>
+          </DsButton>
+        </DsCard>
       </section>
 
-    </div>
+    </main>
 
     <!-- Combination Detail Modal -->
     <CombinationDetailModal
@@ -907,46 +824,19 @@ onUnmounted(() => {
     />
 
     <!-- Cart Preview Modal -->
-    <CartPreviewModal 
-      :show="showCartPreview" 
+    <CartPreviewModal
+      :show="showCartPreview"
       @close="showCartPreview = false"
     />
 
-    <!-- Floating Cart Bar -->
-    <Transition name="slide-up">
-      <div 
-        v-if="cartStore.totalItems > 0 && !showDetailModal" 
-        class="fixed bottom-[52px] lg:bottom-0 left-0 right-0 bg-white dark:bg-slate-800 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_-4px_10px_rgba(0,0,0,0.2)] border-t border-slate-100 dark:border-slate-700 py-2 px-4 flex items-center justify-between z-[60] cursor-pointer transition-transform"
-        @click="showCartPreview = !showCartPreview"
-      >
-        <div class="flex items-center gap-3">
-          <!-- Icon Badge -->
-          <div class="relative">
-            <div class="w-8 h-8 bg-orange-50 dark:bg-orange-900/30 rounded-lg flex items-center justify-center text-orange-500 dark:text-orange-400">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5">
-                <path fill-rule="evenodd" d="M7.5 6v.75H5.513c-.96 0-1.764.724-1.865 1.679l-1.263 12A1.875 1.875 0 004.25 22.5h15.5a1.875 1.875 0 001.865-2.071l-1.263-12a1.875 1.875 0 00-1.865-1.679H16.5V6a4.5 4.5 0 10-9 0zM12 3a3 3 0 00-3 3v.75h6V6a3 3 0 00-3-3zm-3 8.25a3 3 0 106 0v-.75a.75.75 0 011.5 0v.75a4.5 4.5 0 11-9 0v-.75a.75.75 0 011.5 0v.75z" clip-rule="evenodd" />
-              </svg>
-            </div>
-            <div class="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold h-4 w-4 flex items-center justify-center rounded-full border-2 border-white dark:border-slate-800">
-              {{ cartStore.totalItems }}
-            </div>
-          </div>
-          
-          <!-- Price -->
-          <div class="flex flex-col">
-            <span class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">{{ formatCurrency(cartStore.subtotal) }}</span>
-          </div>
-        </div>
-
-        <!-- Checkout Button -->
-        <button 
-          @click.stop="goToCheckout"
-          class="bg-primary-500 text-white px-3 py-1.5 rounded-lg font-bold text-xs shadow-lg shadow-primary-500/20 active:scale-95 transition-transform"
-        >
-          Checkout
-        </button>
-      </div>
-    </Transition>
+    <!-- Floating Mini Cart Summary -->
+    <DsFloatingCartBar
+      v-if="!showDetailModal"
+      :total-items="cartStore.totalItems"
+      :formatted-total="formatCurrency(cartStore.subtotal)"
+      @preview="showCartPreview = !showCartPreview"
+      @checkout="goToCheckout"
+    />
   </div>
 </template>
 

@@ -44,9 +44,9 @@ async function handleLogout() {
     width: '300px',
     customClass: {
       popup: 'rounded-2xl',
-      title: 'text-sm font-bold',
-      confirmButton: 'px-4 py-2 text-xs rounded-xl font-bold',
-      cancelButton: 'px-4 py-2 text-xs rounded-xl'
+      title: 'font-title text-title-md',
+      confirmButton: 'px-4 py-2 font-label text-label-md rounded-full',
+      cancelButton: 'px-4 py-2 font-label text-label-md rounded-full'
     }
   }).then(async (res) => {
     if (res.isConfirmed) {
@@ -84,8 +84,8 @@ function showComingSoon(e) {
     width: '280px',
     customClass: {
       popup: 'rounded-2xl',
-      title: 'text-sm font-bold',
-      confirmButton: 'px-4 py-2 text-xs rounded-xl font-bold'
+      title: 'font-title text-title-md',
+      confirmButton: 'px-4 py-2 font-label text-label-md rounded-full'
     }
   })
 }
@@ -101,21 +101,21 @@ function showComingSoon(e) {
       <div class="px-4 pt-6 pb-4 bg-white dark:bg-slate-800 border-b border-slate-200/60 dark:border-slate-800">
         <div class="flex items-center gap-3.5">
           <!-- Avatar -->
-          <div class="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-xl font-bold flex items-center justify-center shrink-0 border border-slate-200/80 dark:border-slate-600 shadow-xs">
+          <div class="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-title text-headline-md flex items-center justify-center shrink-0 border border-slate-200/80 dark:border-slate-600 shadow-xs">
             {{ initial }}
           </div>
           
           <!-- User Details -->
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5">
-              <h1 class="text-base font-bold text-slate-800 dark:text-gray-100 truncate">
+              <h1 class="font-title text-title-md text-slate-800 dark:text-gray-100 truncate">
                 {{ name }}
               </h1>
-              <span class="text-[9px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">
+              <span class="font-label text-label-sm uppercase tracking-wider bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">
                 Member
               </span>
             </div>
-            <p class="text-xs text-slate-400 truncate mt-0.5">
+            <p class="font-body text-body-sm text-slate-400 truncate mt-0.5">
               {{ user.email || user.phone || 'Pelanggan Setia' }}
             </p>
           </div>
@@ -131,24 +131,24 @@ function showComingSoon(e) {
           
           <!-- Vouchers -->
           <div class="flex-1 text-center py-0.5">
-            <span class="text-[10px] text-slate-400 block font-medium">Voucher Saya</span>
-            <span class="text-base font-bold text-slate-800 dark:text-gray-100 mt-0.5 block">
+            <span class="font-label text-label-sm text-slate-400 block">Voucher Saya</span>
+            <span class="font-title text-title-md text-slate-800 dark:text-gray-100 mt-0.5 block tabular-nums">
               {{ user.coupons_count || 0 }}
             </span>
           </div>
 
           <!-- Points -->
           <div class="flex-1 text-center py-0.5">
-            <span class="text-[10px] text-slate-400 block font-medium">Poin Aktif</span>
-            <span class="text-base font-bold text-slate-800 dark:text-gray-100 mt-0.5 block">
-              {{ user.points || 0 }} <span class="text-[10px] font-normal text-slate-400">pts</span>
+            <span class="font-label text-label-sm text-slate-400 block">Poin Aktif</span>
+            <span class="font-title text-title-md text-slate-800 dark:text-gray-100 mt-0.5 block tabular-nums">
+              {{ user.points || 0 }} <span class="font-body text-body-sm text-slate-400">pts</span>
             </span>
           </div>
 
           <!-- Riwayat Pesanan Link -->
           <div class="flex-1 text-center py-0.5 cursor-pointer" @click="router.push('/customer/order')">
-            <span class="text-[10px] text-slate-400 block font-medium">Pesanan</span>
-            <span class="text-xs font-bold text-orange-600 dark:text-orange-400 mt-0.5 block">
+            <span class="font-label text-label-sm text-slate-400 block">Pesanan</span>
+            <span class="font-label text-label-md text-orange-600 dark:text-orange-400 mt-0.5 block">
               Lihat →
             </span>
           </div>
@@ -171,7 +171,7 @@ function showComingSoon(e) {
           >
             <div class="flex items-center gap-3">
               <div class="text-slate-500 dark:text-slate-400" v-html="item.icon"></div>
-              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <span class="font-title text-title-sm text-slate-700 dark:text-slate-200">
                 {{ item.label.value || item.label }}
               </span>
             </div>
@@ -190,9 +190,9 @@ function showComingSoon(e) {
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
             </svg>
-            <span class="text-xs font-bold">{{ t('logout') }}</span>
+            <span class="font-label text-label-lg">{{ t('logout') }}</span>
           </div>
-          <span class="text-[10px] text-slate-400">Keluar Sesi</span>
+          <span class="font-body text-body-sm text-slate-400">Keluar Sesi</span>
         </button>
 
       </div>

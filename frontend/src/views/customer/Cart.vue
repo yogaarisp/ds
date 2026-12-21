@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
 import { useAuthStore } from '@/stores/auth'
@@ -7,6 +7,8 @@ import { usePrinter } from '@/composables/usePrinter'
 import api, { tableApi, STORAGE_BASE_URL } from '@/api'
 import Swal from 'sweetalert2'
 import LazyImage from '@/components/LazyImage.vue'
+import DsButton from '@/components/customer/DsButton.vue'
+import DsCard from '@/components/customer/DsCard.vue'
 
 const router = useRouter()
 const cartStore = useCartStore()
@@ -15,12 +17,12 @@ const { autoPrint, printerConnected, thermalPrinter } = usePrinter()
 
 const paymentMethods = ref([])
 const selectedPaymentMethod = ref(null)
-const showPaymentMethods = ref(false)
 const loading = ref(false)
 const processing = ref(false)
 const isMounted = ref(false)
 const guestName = ref('')
 const guestPhone = ref(localStorage.getItem('guest_phone') || '')
+const editingNoteId = ref(null)
 
 // Table selection
 const showTableModal = ref(false)
@@ -37,12 +39,59 @@ const transferMethods = computed(() => {
   return allPaymentMethods.value.filter(pm => pm.type === 'transfer' && pm.is_active)
 })
 
+const selectedQrisMethod = computed(() => {
+  if (!selectedPaymentMethod.value) return null
+  const found = paymentMethods.value.find(p => p.id === selectedPaymentMethod.value)
+  if (found && found.type === 'qris' && found.qr_code_image) return found
+  return null
+})
+
+// Body scroll lock for table & transfer modals
+let prevBodyOverflow = ''
+let prevHtmlOverflow = ''
+let prevBodyOverscroll = ''
+let prevHtmlOverscroll = ''
+let isScrollLocked = false
+
+function lockBodyScroll() {
+  if (isScrollLocked || typeof document === 'undefined') return
+  prevBodyOverflow = document.body.style.overflow
+  prevHtmlOverflow = document.documentElement.style.overflow
+  prevBodyOverscroll = document.body.style.overscrollBehavior
+  prevHtmlOverscroll = document.documentElement.style.overscrollBehavior
+  document.body.style.overflow = 'hidden'
+  document.documentElement.style.overflow = 'hidden'
+  document.body.style.overscrollBehavior = 'none'
+  document.documentElement.style.overscrollBehavior = 'none'
+  isScrollLocked = true
+}
+
+function unlockBodyScroll() {
+  if (!isScrollLocked || typeof document === 'undefined') return
+  document.body.style.overflow = prevBodyOverflow
+  document.documentElement.style.overflow = prevHtmlOverflow
+  document.body.style.overscrollBehavior = prevBodyOverscroll
+  document.documentElement.style.overscrollBehavior = prevHtmlOverscroll
+  isScrollLocked = false
+}
+
+watch(
+  [showTableModal, showTransferModal],
+  ([tableOpen, transferOpen]) => {
+    if (tableOpen || transferOpen) {
+      lockBodyScroll()
+    } else {
+      unlockBodyScroll()
+    }
+  }
+)
+
 onMounted(async () => {
   isMounted.value = true
-  
+
   // Wait a tick to ensure cartStore has fully initialized from localStorage
   await new Promise(resolve => setTimeout(resolve, 50))
-  
+
   console.log('🛒 Cart mounted - Auth & Table check:', {
     isAuthenticated: authStore.isAuthenticated,
     hasTable: cartStore.hasTable,
@@ -51,14 +100,14 @@ onMounted(async () => {
     localStorage_table_code: localStorage.getItem('customer_table_code'),
     localStorage_table_name: localStorage.getItem('customer_table_name')
   })
-  
+
   // Prompt auth if guest without table
   if (!authStore.isAuthenticated && !cartStore.hasTable) {
     console.log('⚠️ Guest without table - showing auth prompt')
     authStore.promptAuthChoice()
     return // Don't load payment methods if showing auth prompt
   }
-  
+
   console.log('✅ Cart access allowed - loading data')
   await fetchPaymentMethods()
   await fetchTables()
@@ -66,6 +115,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   isMounted.value = false
+  unlockBodyScroll()
 })
 
 async function fetchPaymentMethods() {
@@ -76,11 +126,11 @@ async function fetchPaymentMethods() {
     if (isMounted.value) {
       // Store all original methods
       allPaymentMethods.value = response.data.filter(pm => pm.is_active)
-      
+
       // Group payment methods - show only one "Transfer" option if there are transfer methods
       const transfers = allPaymentMethods.value.filter(pm => pm.type === 'transfer')
       const nonTransfers = allPaymentMethods.value.filter(pm => pm.type !== 'transfer')
-      
+
       // If there are transfer methods, add a grouped "Transfer" option
       if (transfers.length > 0) {
         paymentMethods.value = [
@@ -96,7 +146,7 @@ async function fetchPaymentMethods() {
       } else {
         paymentMethods.value = nonTransfers
       }
-      
+
       // Set default to first method
       if (paymentMethods.value.length > 0) {
         selectedPaymentMethod.value = paymentMethods.value[0].id
@@ -118,7 +168,7 @@ async function fetchTables() {
     const response = await tableApi.getAll()
     if (isMounted.value) {
       tables.value = response.data.filter(table => table.status !== 'occupied')
-      
+
       // Set selected table if already has table from QR scan
       if (cartStore.hasTable) {
         selectedTable.value = tables.value.find(t => t.code === cartStore.tableCode)
@@ -134,40 +184,46 @@ async function fetchTables() {
 }
 
 function formatCurrency(value) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }).format(value)
+  const num = Math.round(Number(value) || 0)
+  return 'Rp' + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 }
 
-const getPaymentIcon = (method) => {
-  const name = method.name.toLowerCase()
-  const type = method.type.toLowerCase()
-  
-  if (type === 'cash') {
-    return `
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-      </svg>`
-  } else if (name.includes('qris') || type === 'qris') {
-    return `
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-      </svg>`
-  } else if (type === 'ewallet') {
-    return `
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-      </svg>`
-  } else {
-    // Bank / Card / Transfer
-    return `
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-      </svg>`
+function getPaymentMaterialIcon(method) {
+  const name = (method?.name || '').toLowerCase()
+  const type = (method?.type || '').toLowerCase()
+
+  if (type === 'cash') return 'point_of_sale'
+  if (name.includes('qris') || type === 'qris') return 'qr_code_2'
+  if (type === 'ewallet') return 'account_balance_wallet'
+  return 'account_balance'
+}
+
+function getPaymentSubtitle(method) {
+  const type = (method?.type || '').toLowerCase()
+  if (method.is_group) {
+    if (selectedTransferMethod.value) {
+      return `${selectedTransferMethod.value.name} · ${selectedTransferMethod.value.account_number}`
+    }
+    return 'Pilih rekening tujuan transfer'
   }
+  if (type === 'cash') return 'Tunai atau debit saat pesanan siap'
+  if (type === 'qris') return 'Bayar instan dari HP, tanpa antre'
+  if (type === 'ewallet') return 'Pembayaran dompet digital'
+  return 'Transfer manual / otomatis'
+}
+
+function isMethodSelected(method) {
+  if (method.is_group) {
+    return (
+      selectedPaymentMethod.value === 'transfer-group' ||
+      transferMethods.value.some(bank => bank.id === selectedPaymentMethod.value)
+    )
+  }
+  return selectedPaymentMethod.value === method.id
+}
+
+function toggleNoteEditor(cartId) {
+  editingNoteId.value = editingNoteId.value === cartId ? null : cartId
 }
 
 function handlePaymentSelection(method) {
@@ -176,9 +232,9 @@ function handlePaymentSelection(method) {
     showTransferModal.value = true
     return
   }
-  
+
   selectedPaymentMethod.value = method.id
-  
+
   // Show transfer details modal for ewallet payments
   if (method.type === 'ewallet' && method.account_number) {
     selectedTransferMethod.value = method
@@ -203,9 +259,9 @@ async function copyToClipboard(text, label) {
       showConfirmButton: false,
       width: '280px',
       customClass: {
-        popup: 'rounded-2xl text-sm',
-        title: 'text-base font-bold',
-        htmlContainer: 'text-xs'
+        popup: 'rounded-2xl font-body text-body-md',
+        title: 'font-title text-title-md',
+        htmlContainer: 'font-body text-body-sm'
       }
     })
   } catch (err) {
@@ -218,9 +274,9 @@ async function copyToClipboard(text, label) {
       showConfirmButton: false,
       width: '280px',
       customClass: {
-        popup: 'rounded-2xl text-sm',
-        title: 'text-base font-bold',
-        htmlContainer: 'text-xs'
+        popup: 'rounded-2xl font-body text-body-md',
+        title: 'font-title text-title-md',
+        htmlContainer: 'font-body text-body-sm'
       }
     })
   }
@@ -228,7 +284,14 @@ async function copyToClipboard(text, label) {
 
 async function handleCheckout() {
   if (!selectedPaymentMethod.value) {
-    Swal.fire('Error', 'Pilih metode pembayaran', 'error')
+    Swal.fire({
+      icon: 'error',
+      title: 'Error',
+      text: 'Pilih metode pembayaran',
+      confirmButtonColor: '#A73400',
+      width: '300px',
+      customClass: { popup: 'rounded-2xl', title: 'font-title text-title-md' }
+    })
     return
   }
 
@@ -238,12 +301,12 @@ async function handleCheckout() {
       icon: 'warning',
       title: 'Pilih Bank',
       text: 'Silakan pilih bank untuk transfer',
-      confirmButtonColor: '#F97316',
+      confirmButtonColor: '#A73400',
       width: '300px',
       customClass: {
         popup: 'rounded-2xl',
-        title: 'text-base font-bold',
-        htmlContainer: 'text-sm'
+        title: 'font-title text-title-md',
+        htmlContainer: 'font-body text-body-md'
       }
     })
     showTransferModal.value = true
@@ -256,12 +319,12 @@ async function handleCheckout() {
       icon: 'warning',
       title: 'No. HP Diperlukan',
       text: 'Masukkan nomor HP untuk melacak pesanan Anda',
-      confirmButtonColor: '#F97316',
+      confirmButtonColor: '#A73400',
       width: '300px',
       customClass: {
         popup: 'rounded-2xl',
-        title: 'text-base font-bold',
-        htmlContainer: 'text-sm'
+        title: 'font-title text-title-md',
+        htmlContainer: 'font-body text-body-md'
       }
     })
     return
@@ -284,8 +347,8 @@ async function handleCheckout() {
     }))
 
     // Use selected transfer bank ID if transfer group was selected
-    const paymentMethodId = selectedPaymentMethod.value === 'transfer-group' 
-      ? selectedTransferMethod.value.id 
+    const paymentMethodId = selectedPaymentMethod.value === 'transfer-group'
+      ? selectedTransferMethod.value.id
       : selectedPaymentMethod.value
 
     const payload = {
@@ -302,12 +365,12 @@ async function handleCheckout() {
     }
 
     const response = await api.post('/transactions', payload)
-    
+
     // Save guest phone to localStorage for future use
     if (guestPhone.value) {
       localStorage.setItem('guest_phone', guestPhone.value)
     }
-    
+
     // Auto print receipt if enabled and printer connected
     if (autoPrint.value && printerConnected.value) {
       try {
@@ -317,7 +380,7 @@ async function handleCheckout() {
         // Don't block the flow if print fails
       }
     }
-    
+
     // Clear Cart & Table
     cartStore.clearCart()
     cartStore.clearTable()
@@ -330,6 +393,7 @@ async function handleCheckout() {
       icon: 'error',
       title: 'Gagal Checkout',
       text: error.response?.data?.message || 'Terjadi kesalahan saat memproses pesanan',
+      confirmButtonColor: '#A73400',
       customClass: {
         popup: 'rounded-2xl',
         title: 'font-bold'
@@ -341,6 +405,7 @@ async function handleCheckout() {
     }
   }
 }
+
 const deliveryType = ref(cartStore.hasTable ? 'dine_in' : 'takeaway')
 
 function handleDeliveryTypeSelection(type) {
@@ -349,20 +414,20 @@ function handleDeliveryTypeSelection(type) {
       icon: 'info',
       title: 'Segera Hadir!',
       text: 'Layanan delivery akan segera tersedia.',
-      confirmButtonColor: '#F97316',
+      confirmButtonColor: '#A73400',
       confirmButtonText: 'Oke',
       width: '260px',
       padding: '1em',
       customClass: {
         popup: 'rounded-2xl',
-        title: 'font-bold text-sm mb-1',
-        htmlContainer: 'text-xs text-slate-500 m-0',
-        confirmButton: 'px-4 py-1.5 text-xs rounded-lg'
+        title: 'font-title text-title-md mb-1',
+        htmlContainer: 'font-body text-body-sm text-ds-on-surface-variant m-0',
+        confirmButton: 'px-4 py-1.5 font-label text-label-md rounded-full'
       }
     })
     return
   }
-  
+
   if (type === 'dine_in') {
     // Show table selection modal if not already have table
     if (!cartStore.hasTable) {
@@ -370,18 +435,18 @@ function handleDeliveryTypeSelection(type) {
       return
     }
   }
-  
+
   deliveryType.value = type
 }
 
 function selectTable(table) {
   selectedTable.value = table
   cartStore.setTable(table.code, table.name)
-  
+
   // Set expiry 45 minutes from now
   const expiryTime = Date.now() + (45 * 60 * 1000)
   cartStore.setTableExpiry(expiryTime)
-  
+
   deliveryType.value = 'dine_in'
   showTableModal.value = false
 }
@@ -405,22 +470,22 @@ async function printReceipt(transactionData) {
       customerName: transactionData.customer_name || guestName.value,
       items: transactionData.items.map(item => {
         // Check ALL possible places for frozen status
-        const isFrozen = 
-          item.is_frozen || 
+        const isFrozen =
+          item.is_frozen ||
           item.frozen ||
           (item.notes && item.notes.includes('Frozen')) ||
           (item.product_name && item.product_name.includes('Frozen')) ||
           (item.package_name && item.package_name.includes('Frozen')) ||
           (item.name && item.name.includes('Frozen'));
-        
+
         const itemName = item.product_name || item.package_name || item.name;
-          
+
         console.log('🧾 Customer cart item:', {
           item,
           itemName,
           isFrozen
         });
-          
+
         return {
           name: itemName,
           quantity: item.quantity,
@@ -449,520 +514,594 @@ async function printReceipt(transactionData) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 dark:bg-slate-900">
-    <!-- Header (Fixed Top) -->
-    <div class="fixed top-0 left-0 right-0 bg-white dark:bg-slate-800 z-50 px-4 py-3 shadow-sm border-b border-slate-100 dark:border-slate-700 flex items-center gap-3 h-14">
-      <button @click="router.back()" class="p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-full active:scale-90 transition-transform">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-        </svg>
-      </button>
-      <h1 class="text-lg font-bold text-slate-800 dark:text-slate-100">Checkout</h1>
-    </div>
+  <div class="min-h-screen max-w-md mx-auto bg-ds-surface text-ds-on-surface font-body flex flex-col ds-motion transition-colors">
 
-    <!-- Main Content (Scrollable Body) -->
-    <!-- pt-16 allows header space, pb-32 allows footer space -->
-    <div class="pt-20 pb-32 px-4 space-y-4">
-      
-      <!-- Empty Cart State -->
-      <div v-if="cartStore.cart.length === 0" class="min-h-[60vh] flex flex-col items-center justify-center text-center">
-        <div class="text-6xl mb-4 grayscale opacity-50">🛒</div>
-        <p class="text-slate-500 dark:text-slate-400 font-medium text-sm mb-6">Keranjang belanja Anda kosong</p>
-        <button @click="router.push('/customer/menu')" class="px-6 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-primary-600 dark:text-primary-400 font-bold text-sm rounded-xl shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all active:scale-95">
-          Jelajahi Menu
-        </button>
+    <!-- Contextual Sticky Header -->
+    <header class="sticky top-0 z-20 bg-ds-surface border-b border-ds-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <DsButton
+          variant="icon"
+          size="sm"
+          aria-label="Kembali"
+          @click="router.back()"
+        >
+          <span class="material-symbols-outlined text-title-md text-ds-on-surface" aria-hidden="true">arrow_back</span>
+        </DsButton>
+        <h1 class="font-title text-title-md text-ds-on-surface truncate">Keranjang Pesanan</h1>
       </div>
-      
+
+      <router-link
+        to="/customer/menu"
+        class="font-label text-label-md text-ds-primary shrink-0 hover:underline"
+      >
+        + Tambah Menu
+      </router-link>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-28 flex flex-col gap-section">
+
+      <!-- Empty Cart State -->
+      <section v-if="cartStore.cart.length === 0" class="flex-1 flex items-center justify-center py-12">
+        <DsCard variant="low" radius="lg" padding="lg" class="w-full text-center flex flex-col items-center gap-gutter-md">
+          <div class="w-16 h-16 rounded-full bg-ds-surface-container border border-ds-outline-variant flex items-center justify-center text-ds-primary">
+            <span class="material-symbols-outlined text-[32px]" aria-hidden="true">shopping_bag</span>
+          </div>
+          <div class="space-y-1">
+            <h2 class="font-title text-title-md text-ds-on-surface">Keranjang masih kosong</h2>
+            <p class="font-body text-body-sm text-ds-on-surface-variant">
+              Yuk pilih dimsum hangat favoritmu untuk mulai memesan.
+            </p>
+          </div>
+          <DsButton variant="primary" size="md" to="/customer/menu">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">restaurant_menu</span>
+            <span>Jelajahi Menu</span>
+          </DsButton>
+        </DsCard>
+      </section>
+
       <!-- Cart Content -->
       <template v-else>
 
-        <!-- Group Container for Delivery & Table Info -->
-        <div class="space-y-2">
-          <!-- Delivery Method Switcher -->
-          <div class="bg-slate-200/50 dark:bg-slate-700/50 p-1 rounded-xl flex relative h-10">
-            <!-- Indicator -->
-            <div 
-               class="absolute top-1 bottom-1 w-[calc(33.33%-4px)] bg-white dark:bg-slate-600 rounded-lg shadow-sm transition-all duration-300 ease-out z-0"
-               :style="{ 
-                 left: deliveryType === 'dine_in' ? '4px' : 
-                       deliveryType === 'takeaway' ? 'calc(33.33% + 2px)' : 
-                       'calc(66.66% + 2px)' 
-               }"
-            ></div>
-            
-            <button 
+        <!-- 1. Order Mode & Table Summary -->
+        <section aria-label="Mode Pemesanan" class="flex flex-col gap-gutter-sm">
+          <!-- Mode Switcher Pill Track -->
+          <div class="bg-ds-surface-container p-1 rounded-full border border-ds-outline-variant grid grid-cols-3 gap-1">
+            <button
+              type="button"
               @click="handleDeliveryTypeSelection('dine_in')"
-              class="flex-1 px-2 text-[10px] font-bold rounded-lg relative z-10 transition-colors flex items-center justify-center gap-1"
-              :class="deliveryType === 'dine_in' ? 'text-primary-600' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'"
+              class="py-1.5 px-2 rounded-full font-label text-label-md inline-flex items-center justify-center gap-1 transition-colors duration-state-change ease-state-change"
+              :class="deliveryType === 'dine_in'
+                ? 'bg-ds-surface-lowest text-ds-primary border border-ds-outline-variant'
+                : 'text-ds-on-surface-variant hover:text-ds-on-surface'"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10V7h18v3m-3 0v11M6 10v11m-3-11h18" />
-              </svg>
-              Dine In
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">table_restaurant</span>
+              <span>Dine-in</span>
             </button>
 
-            <button 
+            <button
+              type="button"
               @click="handleDeliveryTypeSelection('takeaway')"
-              class="flex-1 px-2 text-[10px] font-bold rounded-lg relative z-10 transition-colors flex items-center justify-center gap-1"
-              :class="deliveryType === 'takeaway' ? 'text-primary-600' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'"
+              class="py-1.5 px-2 rounded-full font-label text-label-md inline-flex items-center justify-center gap-1 transition-colors duration-state-change ease-state-change"
+              :class="deliveryType === 'takeaway'
+                ? 'bg-ds-surface-lowest text-ds-primary border border-ds-outline-variant'
+                : 'text-ds-on-surface-variant hover:text-ds-on-surface'"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z" />
-              </svg>
-              Takeaway
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">takeout_dining</span>
+              <span>Takeaway</span>
             </button>
-            
-            <button 
+
+            <button
+              type="button"
               @click="handleDeliveryTypeSelection('delivery')"
-              class="flex-1 px-2 text-[10px] font-bold rounded-lg relative z-10 transition-colors flex items-center justify-center gap-1"
-              :class="deliveryType === 'delivery' ? 'text-primary-600' : 'text-slate-400 dark:text-slate-500'"
+              class="py-1.5 px-2 rounded-full font-label text-label-md inline-flex items-center justify-center gap-1 transition-colors duration-state-change ease-state-change"
+              :class="deliveryType === 'delivery'
+                ? 'bg-ds-surface-lowest text-ds-primary border border-ds-outline-variant'
+                : 'text-ds-on-surface-variant/70 hover:text-ds-on-surface'"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
-                <path d="M3 4a1 1 0 00-1 1v10a1 1 0 001 1h1.05a2.5 2.5 0 014.9 0H10a1 1 0 001-1V5a1 1 0 00-1-1H3zM14 7a1 1 0 00-1 1v6.05A2.5 2.5 0 0115.95 16H17a1 1 0 001-1v-5a1 1 0 00-.293-.707l-2-2A1 1 0 0015 7h-1z" />
-              </svg>
-              Delivery
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">delivery_dining</span>
+              <span>Delivery</span>
             </button>
           </div>
 
-          <!-- Table Information (Conditional) -->
-          <div v-if="cartStore.hasTable" class="bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 rounded-xl p-2.5 space-y-3 relative overflow-hidden">
-            <div class="absolute -right-3 -top-3 w-12 h-12 bg-orange-100/50 dark:bg-orange-800/30 rounded-full blur-xl"></div>
-            
-            <div class="flex items-center gap-3">
-              <div class="w-9 h-9 bg-white dark:bg-slate-800 rounded-lg shadow-sm flex items-center justify-center text-orange-500 dark:text-orange-400 shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 10V7h18v3m-3 0v11M6 10v11m-3-11h18" />
-                </svg>
+          <!-- Table / Mode Summary Bar -->
+          <DsCard variant="low" radius="md" padding="md" class="flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-ds bg-ds-surface-lowest border border-ds-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-ds-primary text-title-md" aria-hidden="true">
+                  {{ deliveryType === 'dine_in' ? 'table_restaurant' : 'takeout_dining' }}
+                </span>
               </div>
-              <div>
-                <p class="text-[8px] font-extrabold text-orange-500 dark:text-orange-400 uppercase tracking-widest leading-tight">Meja Anda</p>
-                <h3 class="font-bold text-slate-800 dark:text-slate-100 text-sm leading-tight">{{ cartStore.tableName }}</h3>
-              </div>
-              <div class="ml-auto">
-                <div class="bg-emerald-500 text-white text-[8px] font-bold px-2 py-0.5 rounded-full shadow-sm">AKTIF</div>
+              <div class="min-w-0">
+                <p class="font-title text-title-sm text-ds-on-surface truncate">
+                  <template v-if="deliveryType === 'dine_in' && cartStore.hasTable">
+                    Dine-in · {{ cartStore.tableName }}
+                  </template>
+                  <template v-else-if="deliveryType === 'dine_in'">
+                    Dine-in · Belum pilih meja
+                  </template>
+                  <template v-else>
+                    Takeaway · Bawa Pulang
+                  </template>
+                </p>
+                <p class="font-body text-body-sm text-ds-on-surface-variant truncate">
+                  {{ deliveryType === 'dine_in' ? 'Pesanan diantar langsung ke meja' : 'Ambil di kasir saat pesanan matang' }}
+                </p>
               </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Order Items Section -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between px-1">
-            <h2 class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Daftar Pesanan</h2>
-            <span class="text-[10px] text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded-full">{{ cartStore.itemCount }} item</span>
-          </div>
-          
-          <!-- Items List -->
-          <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden divide-y divide-slate-50 dark:divide-slate-700">
-            <div 
-              v-for="(item, index) in cartStore.cart" 
-              :key="item.cart_id" 
-              class="py-2.5 px-3 flex gap-3"
+            <DsButton
+              variant="secondary"
+              size="sm"
+              @click="showTableModal = true"
             >
-              <!-- Image -->
-              <div class="w-12 h-12 bg-slate-50 dark:bg-slate-700 rounded-lg shrink-0 overflow-hidden border border-slate-100 dark:border-slate-600 self-center">
-                <LazyImage v-if="item.image" :src="`${STORAGE_BASE_URL}/${item.image}`" class="w-full h-full object-cover" />
-                <div v-else class="w-full h-full flex items-center justify-center text-lg">📦</div>
-              </div>
-              
-              <!-- Details -->
-              <div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
-                <div class="flex justify-between items-center gap-2">
-                  <div class="min-w-0 flex-1">
-                    <h3 class="font-bold text-slate-800 dark:text-slate-100 text-xs leading-tight line-clamp-1 mb-0.5">{{ item.name }}</h3>
-                    <p class="text-[11px] text-slate-400 dark:text-slate-500 leading-tight">
-                      <span v-if="item.pcs || item.total_quantity" class="font-bold text-orange-600 dark:text-orange-400 mr-1">{{ item.pcs || item.total_quantity }} pcs •</span>
-                      {{ formatCurrency(item.price) }}
-                    </p>
+              <span>{{ cartStore.hasTable ? 'Ganti' : 'Pilih Meja' }}</span>
+            </DsButton>
+          </DsCard>
+        </section>
+
+        <!-- 2. Cart Items List -->
+        <section aria-label="Daftar Pesanan" class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 class="font-title text-title-md text-ds-on-surface">Daftar Pesanan</h2>
+            <span class="font-label text-label-md text-ds-on-surface-variant tabular-nums">
+              {{ cartStore.itemCount }} item
+            </span>
+          </div>
+
+          <div class="bg-ds-surface-lowest rounded-ds-lg border border-ds-outline-variant divide-y divide-ds-outline-variant overflow-hidden">
+            <article
+              v-for="item in cartStore.cart"
+              :key="item.cart_id"
+              class="p-gutter-md flex flex-col gap-gutter-sm"
+            >
+              <div class="flex gap-gutter-md items-start">
+                <!-- Product Image -->
+                <div class="w-16 h-16 rounded-ds overflow-hidden shrink-0 bg-ds-surface-low border border-ds-outline-variant">
+                  <LazyImage
+                    v-if="item.image"
+                    :src="item.image"
+                    :alt="item.name"
+                    class="w-full h-full object-cover block"
+                  />
+                  <div
+                    v-else
+                    class="w-full h-full flex items-center justify-center text-ds-primary/60"
+                  >
+                    <span class="material-symbols-outlined text-[24px]" aria-hidden="true">ramen_dining</span>
                   </div>
-                  
-                  <!-- Quantity Control (Swapped to Top) -->
-                  <div class="shrink-0">
-                    <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-700 rounded-md p-0.5 border border-slate-100 dark:border-slate-600 h-5">
-                      <button 
-                        @click="cartStore.updateQuantity(item.cart_id, item.quantity - 1)" 
-                        class="w-4 h-full rounded bg-white dark:bg-slate-600 shadow-sm flex items-center justify-center text-slate-500 dark:text-slate-400 active:scale-90 transition-transform hover:text-red-500 dark:hover:text-red-400"
+                </div>
+
+                <!-- Details -->
+                <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                  <div class="flex items-start justify-between gap-gutter-sm">
+                    <h3 class="font-title text-title-sm text-ds-on-surface leading-snug line-clamp-2">
+                      {{ item.name }}
+                    </h3>
+                    <span class="font-label text-label-lg text-ds-primary tabular-nums shrink-0">
+                      {{ formatCurrency(item.price * item.quantity) }}
+                    </span>
+                  </div>
+
+                  <p class="font-body text-body-sm text-ds-on-surface-variant tabular-nums">
+                    <span v-if="item.pcs || item.total_quantity">{{ item.pcs || item.total_quantity }} pcs · </span>
+                    <span>{{ formatCurrency(item.price) }}</span>
+                    <span v-if="item.is_frozen" class="ml-1 text-ds-tertiary font-semibold">· Frozen</span>
+                  </p>
+
+                  <p v-if="item.note && editingNoteId !== item.cart_id" class="font-body text-body-sm text-ds-secondary italic truncate">
+                    "{{ item.note }}"
+                  </p>
+
+                  <div class="pt-gutter-xs flex items-center justify-between gap-gutter-sm">
+                    <button
+                      type="button"
+                      @click="toggleNoteEditor(item.cart_id)"
+                      class="font-label text-label-md text-ds-primary inline-flex items-center gap-1 hover:underline"
+                    >
+                      <span class="material-symbols-outlined text-body-md" aria-hidden="true">edit_note</span>
+                      <span>{{ item.note ? 'Ubah catatan' : 'Catatan' }}</span>
+                    </button>
+
+                    <!-- Quantity Stepper -->
+                    <div class="flex items-center gap-gutter-sm shrink-0">
+                      <button
+                        type="button"
+                        :aria-label="'Kurangi ' + item.name"
+                        @click="cartStore.updateQuantity(item.cart_id, item.quantity - 1)"
+                        class="w-7 h-7 rounded-full bg-ds-surface-container text-ds-on-surface border border-ds-outline-variant inline-flex items-center justify-center transition-colors duration-state-change ease-state-change hover:bg-ds-surface-high active:scale-90"
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-2.5 w-2.5" viewBox="0 0 20 20" fill="currentColor">
-                          <path fill-rule="evenodd" d="M3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" />
-                        </svg>
+                        <span class="material-symbols-outlined text-body-md" aria-hidden="true">remove</span>
                       </button>
-                      <span class="text-[10px] font-bold text-slate-800 dark:text-slate-100 min-w-[14px] text-center">{{ item.quantity }}</span>
-                      <button 
-                        @click="cartStore.updateQuantity(item.cart_id, item.quantity + 1)" 
-                        class="w-4 h-full rounded bg-white dark:bg-slate-600 shadow-sm flex items-center justify-center text-slate-500 dark:text-slate-400 active:scale-90 transition-transform hover:text-green-600 dark:hover:text-green-400"
+                      <span class="font-label text-label-md text-ds-on-surface w-4 text-center tabular-nums">
+                        {{ item.quantity }}
+                      </span>
+                      <button
+                        type="button"
+                        :aria-label="'Tambah ' + item.name"
+                        @click="cartStore.updateQuantity(item.cart_id, item.quantity + 1)"
+                        class="w-7 h-7 rounded-full bg-ds-surface-container text-ds-primary border border-ds-outline-variant inline-flex items-center justify-center transition-colors duration-state-change ease-state-change hover:bg-ds-surface-high active:scale-90"
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-2.5 w-2.5" viewBox="0 0 20 20" fill="currentColor">
-                          <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
-                        </svg>
+                        <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
                       </button>
                     </div>
                   </div>
                 </div>
-
-                <!-- Subtotal (Swapped to Bottom) -->
-                 <div class="flex justify-end">
-                    <p class="text-primary-600 dark:text-primary-400 font-bold text-xs leading-tight">{{ formatCurrency(item.price * item.quantity) }}</p>
-                 </div>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Payment Methods Section -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between px-1 cursor-pointer" @click="showPaymentMethods = !showPaymentMethods">
-            <h2 class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Metode Pembayaran</h2>
-            <button class="text-slate-400 dark:text-slate-500 p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform duration-200" :class="showPaymentMethods ? 'rotate-180' : ''" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-              </svg>
-            </button>
-          </div>
-          
-          <div v-show="showPaymentMethods" class="transition-all duration-300 ease-in-out">
-            <div v-if="loading" class="py-6 text-center bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700">
-              <div class="animate-spin w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full mx-auto mb-2"></div>
-              <p class="text-xs text-slate-400 dark:text-slate-500">Memuat metode pembayaran...</p>
-            </div>
-            
-            <div v-else class="grid grid-cols-2 gap-2">
-              <button
-                v-for="method in paymentMethods"
-                :key="method.id"
-                @click="handlePaymentSelection(method)"
-                class="p-3 border rounded-xl flex items-center gap-3 transition-all relative overflow-hidden group text-left"
-                :class="selectedPaymentMethod === method.id 
-                  ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-900/30 ring-1 ring-primary-500/20' 
-                  : 'border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-500'"
-              >
-                <div 
-                  class="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-100 dark:border-slate-600 flex items-center justify-center shrink-0 [&>svg]:w-4 [&>svg]:h-4 transition-colors"
-                  :class="selectedPaymentMethod === method.id ? 'text-primary-500 dark:text-primary-400' : 'text-slate-400 dark:text-slate-500'"
-                  v-html="getPaymentIcon(method)"
-                ></div>
-                <div class="flex-1 min-w-0">
-                  <span class="block text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-tight mb-0.5">{{ method.name }}</span>
-                  <span class="block text-[9px] text-slate-400 dark:text-slate-500 leading-tight" v-if="method.type === 'cash'">Bayar di kasir</span>
-                  <span class="block text-[9px] text-slate-400 dark:text-slate-500 leading-tight" v-else>Transfer otomatis</span>
-                </div>
-                <div v-if="selectedPaymentMethod === method.id" class="absolute top-2 right-2 text-primary-500 dark:text-primary-400">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-              </button>
-            </div>
-          </div>
-          
-          <!-- Selected Method Summary (When Hidden) -->
-          <div v-show="!showPaymentMethods" @click="showPaymentMethods = true" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 flex items-center gap-3 cursor-pointer hover:border-primary-200 dark:hover:border-primary-700 hover:bg-primary-50/30 dark:hover:bg-primary-900/20 transition-colors">
-             <div class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-900/30 text-primary-500 dark:text-primary-400 flex items-center justify-center border border-primary-100 dark:border-primary-800">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-                </svg>
-             </div>
-             <div class="flex-1">
-                <p class="text-xs font-bold text-slate-700 dark:text-slate-200">
-                  {{ selectedPaymentMethod === 'transfer-group' && selectedTransferMethod 
-                    ? selectedTransferMethod.name 
-                    : paymentMethods.find(p => p.id === selectedPaymentMethod)?.name || 'Pilih Metode Pembayaran' }}
-                </p>
-                <p class="text-[10px] text-slate-400 dark:text-slate-500">
-                  {{ selectedPaymentMethod === 'transfer-group' && selectedTransferMethod 
-                    ? 'Transfer Bank' 
-                    : 'Bayar di Kasir' }}
-                </p>
-             </div>
-             <div class="text-primary-500 dark:text-primary-400 text-xs font-bold">Ubah</div>
-          </div>
-        </div>
-
-        <!-- QR Code Display (for QRIS payment) -->
-        <div v-if="selectedPaymentMethod && paymentMethods.find(p => p.id === selectedPaymentMethod)?.type === 'qris' && paymentMethods.find(p => p.id === selectedPaymentMethod)?.qr_code_image" class="space-y-2 animate-fade-in-up">
-          <div class="flex items-center justify-between px-1">
-            <h2 class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Scan QR Code</h2>
-          </div>
-          
-          <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-700">
-            <div class="text-center space-y-4">
-              <!-- QR Code Image -->
-              <div class="bg-white rounded-xl p-4 inline-block border-2 border-slate-100 dark:border-slate-600 shadow-sm">
-                <img 
-                  :src="`${STORAGE_BASE_URL}/${paymentMethods.find(p => p.id === selectedPaymentMethod)?.qr_code_image}`" 
-                  alt="QR Code" 
-                  class="w-48 h-48 object-contain mx-auto"
+              <!-- Inline Note Input -->
+              <div v-if="editingNoteId === item.cart_id" class="flex items-center gap-gutter-sm pt-1">
+                <input
+                  v-model="item.note"
+                  type="text"
+                  placeholder="Contoh: Saus dipisah, kukus lebih matang..."
+                  class="ds-input flex-1 rounded-ds-md bg-ds-surface border border-ds-outline-variant px-gutter-md py-1.5 font-body text-body-sm text-ds-on-surface placeholder:text-ds-on-surface-variant/70 focus:outline-none focus:border-ds-primary focus:ring-1 focus:ring-ds-primary"
                 />
+                <button
+                  type="button"
+                  @click="editingNoteId = null"
+                  class="shrink-0 px-gutter-md py-1.5 rounded-full bg-ds-primary text-ds-on-primary font-label text-label-sm"
+                >
+                  Simpan
+                </button>
               </div>
-              
-              <!-- Instructions -->
-              <div class="space-y-2">
-                <p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-                  {{ paymentMethods.find(p => p.id === selectedPaymentMethod)?.name }}
-                </p>
-                <div class="bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 rounded-xl p-3">
-                  <p class="text-xs text-blue-700 dark:text-blue-300 font-medium flex items-start gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>Scan QR code dengan aplikasi mobile banking Anda, lalu klik "Bayar Sekarang" setelah transfer berhasil</span>
+            </article>
+          </div>
+        </section>
+
+        <!-- 3. Guest Contact Info (only when not logged in) -->
+        <section v-if="!authStore.isAuthenticated" aria-label="Info Pemesan" class="flex flex-col gap-gutter-md">
+          <h2 class="font-title text-title-md text-ds-on-surface">Info Pemesan</h2>
+          <DsCard variant="elevated" radius="lg" padding="md" class="flex flex-col gap-gutter-sm">
+            <div>
+              <label for="guest-name" class="block font-label text-label-sm text-ds-on-surface-variant mb-1">
+                Nama (opsional)
+              </label>
+              <input
+                id="guest-name"
+                v-model="guestName"
+                type="text"
+                placeholder="Masukkan nama panggilan"
+                class="ds-input w-full rounded-ds-md bg-ds-surface border border-ds-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-ds-on-surface placeholder:text-ds-on-surface-variant/70 focus:outline-none focus:border-ds-primary focus:ring-1 focus:ring-ds-primary"
+              />
+            </div>
+
+            <div>
+              <label for="guest-phone" class="block font-label text-label-sm text-ds-on-surface-variant mb-1">
+                No. HP / WhatsApp <span class="text-ds-error">*</span>
+              </label>
+              <input
+                id="guest-phone"
+                v-model="guestPhone"
+                type="tel"
+                required
+                placeholder="Contoh: 08123456789"
+                class="ds-input w-full rounded-ds-md bg-ds-surface border border-ds-outline px-gutter-md py-gutter-sm font-body text-body-md text-ds-on-surface placeholder:text-ds-on-surface-variant/70 focus:outline-none focus:border-ds-primary focus:ring-1 focus:ring-ds-primary"
+              />
+            </div>
+
+            <p class="font-body text-body-sm text-ds-on-surface-variant flex items-center gap-1.5 pt-0.5">
+              <span class="material-symbols-outlined text-title-sm text-ds-primary shrink-0" aria-hidden="true">info</span>
+              <span>Digunakan untuk melacak status pesananmu</span>
+            </p>
+          </DsCard>
+        </section>
+
+        <!-- 4. Metode Pembayaran -->
+        <section aria-label="Metode Pembayaran" class="flex flex-col gap-gutter-md">
+          <h2 class="font-title text-title-md text-ds-on-surface">Metode Pembayaran</h2>
+
+          <div
+            v-if="loading"
+            class="bg-ds-surface-lowest rounded-ds-lg border border-ds-outline-variant p-gutter-xl text-center"
+          >
+            <div class="animate-spin w-6 h-6 border-2 border-ds-primary border-t-transparent rounded-full mx-auto mb-2"></div>
+            <p class="font-body text-body-sm text-ds-on-surface-variant">Memuat metode pembayaran...</p>
+          </div>
+
+          <div
+            v-else-if="paymentMethods.length > 0"
+            class="bg-ds-surface-lowest rounded-ds-lg border border-ds-outline-variant divide-y divide-ds-outline-variant overflow-hidden"
+          >
+            <button
+              v-for="method in paymentMethods"
+              :key="method.id"
+              type="button"
+              @click="handlePaymentSelection(method)"
+              class="w-full p-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change"
+              :class="isMethodSelected(method) ? 'bg-ds-surface-low' : 'hover:bg-ds-surface-low/60'"
+            >
+              <div class="flex items-center gap-gutter-md min-w-0">
+                <!-- Radio Indicator -->
+                <span
+                  class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors"
+                  :class="isMethodSelected(method) ? 'border-ds-primary' : 'border-ds-outline'"
+                >
+                  <span
+                    v-if="isMethodSelected(method)"
+                    class="w-2 h-2 rounded-full bg-ds-primary"
+                  ></span>
+                </span>
+
+                <div class="min-w-0">
+                  <p class="font-title text-title-sm text-ds-on-surface truncate">
+                    {{ method.name }}
+                  </p>
+                  <p class="font-body text-body-sm text-ds-on-surface-variant truncate">
+                    {{ getPaymentSubtitle(method) }}
                   </p>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Summary -->
-        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-4 space-y-3">
-          <!-- Guest Info (if not authenticated) -->
-          <div v-if="!authStore.isAuthenticated" class="pb-3 border-b border-slate-100 dark:border-slate-700 space-y-2">
-            <h3 class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Info Pemesan</h3>
-            <input
-              v-model="guestName"
-              type="text"
-              placeholder="Nama (opsional)"
-              class="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 dark:bg-slate-700 dark:text-slate-100 transition-all"
-            />
-            <input
-              v-model="guestPhone"
-              type="tel"
-              placeholder="No. HP (wajib) *"
-              class="w-full px-3 py-2 text-sm border-2 border-orange-200 dark:border-orange-700 rounded-lg focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 dark:bg-slate-700 dark:text-slate-100 transition-all"
-              required
-            />
-            <p class="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              No. HP untuk melacak pesanan Anda
+              <span
+                class="material-symbols-outlined text-headline-md shrink-0"
+                :class="isMethodSelected(method) ? 'text-ds-primary' : 'text-ds-on-surface-variant'"
+                aria-hidden="true"
+              >{{ getPaymentMaterialIcon(method) }}</span>
+            </button>
+          </div>
+
+          <DsCard v-else variant="low" radius="lg" padding="md" class="text-center">
+            <p class="font-body text-body-sm text-ds-on-surface-variant">
+              Metode pembayaran belum tersedia.
             </p>
-          </div>
-          
-          <div class="flex justify-between items-center text-xs">
-            <span class="text-slate-500 dark:text-slate-400">Subtotal Pesanan</span>
-            <span class="font-semibold text-slate-700 dark:text-slate-300">{{ formatCurrency(cartStore.subtotal) }}</span>
-          </div>
-          <div class="flex justify-between items-center text-xs">
-            <span class="text-slate-500 dark:text-slate-400">Biaya Layanan</span>
-            <span class="font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded text-[10px]">Gratis</span>
-          </div>
-        </div>
-      </template>
-    </div>
-    
-    <!-- Footer (Fixed Bottom) -->
-    <div v-if="cartStore.cart.length > 0" class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 px-4 py-2.5 pb-2 z-[100] shadow-[0_-4px_20px_rgba(0,0,0,0.05)] flex items-center justify-between gap-4">
-      <!-- Total Info (Footer Content) -->
-      <div class="flex flex-col">
-        <span class="text-xs text-slate-500 font-medium">Total Pembayaran</span>
-        <span class="text-lg font-bold text-slate-800 leading-tight">{{ formatCurrency(cartStore.subtotal) }}</span>
-      </div>
+          </DsCard>
+        </section>
 
-      <!-- Action Button -->
-      <button 
-        @click="handleCheckout"
-        :disabled="processing || !selectedPaymentMethod"
-        class="flex-1 bg-primary-500 text-white font-bold px-4 py-3 rounded-xl shadow-lg shadow-primary-500/25 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 active:scale-[0.98] transition-all hover:bg-primary-600 max-w-[200px]"
-      >
-        <svg v-if="processing" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
-        <span class="text-sm font-bold">{{ processing ? 'Memproses...' : 'Checkout' }}</span>
-      </button>
-    </div>
+        <!-- 5. QR Code Display (for QRIS payment with QR image) -->
+        <section v-if="selectedQrisMethod" aria-label="Scan QR Code" class="flex flex-col gap-gutter-md">
+          <h2 class="font-title text-title-md text-ds-on-surface">Scan QRIS</h2>
+          <DsCard variant="elevated" radius="lg" padding="lg" class="text-center flex flex-col items-center gap-gutter-md">
+            <div class="bg-white rounded-ds-md p-gutter-md border border-ds-outline-variant">
+              <img
+                :src="`${STORAGE_BASE_URL}/${selectedQrisMethod.qr_code_image}`"
+                alt="QR Code Pembayaran"
+                class="w-48 h-48 object-contain mx-auto block"
+              />
+            </div>
+
+            <div class="space-y-2 w-full">
+              <p class="font-title text-title-sm text-ds-on-surface">
+                {{ selectedQrisMethod.name }}
+              </p>
+              <div class="bg-ds-surface-low border border-ds-outline-variant rounded-ds-md p-gutter-md text-left flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-ds-primary text-title-md shrink-0 mt-0.5" aria-hidden="true">info</span>
+                <p class="font-body text-body-sm text-ds-on-surface-variant leading-relaxed">
+                  Scan QR code dengan aplikasi mobile banking atau e-wallet Anda, lalu klik <strong>Pesan Sekarang</strong> setelah transfer berhasil.
+                </p>
+              </div>
+            </div>
+          </DsCard>
+        </section>
+
+        <!-- 6. Ringkasan Pembayaran -->
+        <section aria-label="Ringkasan Pembayaran">
+          <DsCard variant="elevated" radius="lg" padding="md" class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-md text-ds-on-surface-variant">Subtotal Pesanan</span>
+              <span class="font-body text-body-md text-ds-on-surface tabular-nums">
+                {{ formatCurrency(cartStore.subtotal) }}
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-md text-ds-on-surface-variant">Biaya Layanan</span>
+              <span class="font-label text-label-md text-emerald-700 dark:text-emerald-400">Gratis</span>
+            </div>
+            <div class="pt-gutter-sm border-t border-ds-outline-variant flex items-center justify-between gap-gutter-sm">
+              <span class="font-title text-title-md text-ds-on-surface">Total Bayar</span>
+              <span class="font-title text-headline-md text-ds-primary tabular-nums">
+                {{ formatCurrency(cartStore.subtotal) }}
+              </span>
+            </div>
+          </DsCard>
+        </section>
+
+      </template>
+    </main>
+
+    <!-- Sticky Bottom Checkout Bar (covers dock cleanly on Cart page) -->
+    <footer
+      v-if="cartStore.cart.length > 0"
+      class="fixed bottom-0 inset-x-0 z-50 bg-ds-surface-lowest border-t border-ds-outline-variant"
+      style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));"
+    >
+      <div class="max-w-md mx-auto px-page-margin pt-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col min-w-0">
+          <span class="font-body text-body-sm text-ds-on-surface-variant">Total Bayar</span>
+          <span class="font-title text-headline-md text-ds-on-surface tabular-nums truncate">
+            {{ formatCurrency(cartStore.subtotal) }}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          @click="handleCheckout"
+          :disabled="processing || !selectedPaymentMethod"
+          class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-full bg-ds-primary text-ds-on-primary font-label text-label-lg transition-all duration-state-change ease-state-change hover:bg-ds-primary-container active:scale-95 disabled:opacity-55 disabled:pointer-events-none shrink-0"
+        >
+          <span
+            v-if="processing"
+            class="animate-spin w-4 h-4 border-2 border-ds-on-primary border-t-transparent rounded-full"
+          ></span>
+          <span>{{ processing ? 'Memproses...' : 'Pesan Sekarang' }}</span>
+        </button>
+      </div>
+    </footer>
 
     <!-- Table Selection Modal -->
-    <div v-if="showTableModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
-      <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+    <div
+      v-if="showTableModal"
+      class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[200] overscroll-none"
+      @click="closeTableModal"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pilih Meja"
+        @click.stop
+        class="bg-ds-surface text-ds-on-surface rounded-t-ds-xl sm:rounded-ds-xl border border-ds-outline-variant w-full max-w-md overflow-hidden flex flex-col max-h-[82vh] animate-slide-up"
+      >
         <!-- Modal Header -->
-        <div class="px-6 pt-6 pb-3 flex justify-between items-center border-b border-slate-100">
+        <header class="px-page-margin py-gutter-md border-b border-ds-outline-variant flex items-center justify-between gap-gutter-md shrink-0">
           <div>
-            <h2 class="text-xl font-bold text-slate-800">Pilih Meja</h2>
-            <p class="text-xs text-slate-500 mt-1">Pilih meja untuk dine in</p>
+            <h2 class="font-title text-title-md text-ds-on-surface">Pilih Meja</h2>
+            <p class="font-body text-body-sm text-ds-on-surface-variant">Pilih meja untuk pesanan dine-in</p>
           </div>
-          <button @click="closeTableModal" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-400 hover:bg-red-50 hover:text-red-500 transition-all">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+          <DsButton variant="icon" size="sm" aria-label="Tutup" @click="closeTableModal">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </DsButton>
+        </header>
 
         <!-- Modal Content -->
-        <div class="p-6 overflow-y-auto flex-1">
-          <!-- Loading State -->
-          <div v-if="loadingTables" class="flex items-center justify-center py-12">
-            <div class="flex items-center gap-3 text-slate-400">
-              <svg class="animate-spin h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              <span class="font-medium text-sm">Memuat daftar meja...</span>
-            </div>
+        <div class="p-page-margin overflow-y-auto overscroll-contain flex-1">
+          <div v-if="loadingTables" class="flex items-center justify-center py-12 gap-gutter-sm text-ds-on-surface-variant">
+            <span class="animate-spin w-5 h-5 border-2 border-ds-primary border-t-transparent rounded-full"></span>
+            <span class="font-body text-body-sm">Memuat daftar meja...</span>
           </div>
 
-          <!-- Tables Grid -->
-          <div v-else-if="tables.length > 0" class="grid grid-cols-2 gap-3">
+          <div v-else-if="tables.length > 0" class="grid grid-cols-2 gap-gutter-md">
             <button
               v-for="table in tables"
               :key="table.id"
+              type="button"
               @click="selectTable(table)"
-              class="p-4 border-2 rounded-xl flex flex-col items-center gap-3 transition-all hover:border-primary-300 hover:bg-primary-50/50 active:scale-95"
-              :class="selectedTable?.id === table.id 
-                ? 'border-primary-500 bg-primary-50' 
-                : table.status === 'available' 
-                  ? 'border-slate-200 bg-white' 
-                  : 'border-orange-200 bg-orange-50'"
+              class="relative p-gutter-md rounded-ds-lg border flex flex-col items-center gap-gutter-sm transition-colors duration-state-change ease-state-change active:scale-95"
+              :class="selectedTable?.id === table.id
+                ? 'border-ds-primary bg-ds-surface-container'
+                : 'border-ds-outline-variant bg-ds-surface-lowest hover:bg-ds-surface-low'"
             >
-              <!-- Table Icon -->
-              <div class="w-12 h-12 rounded-xl flex items-center justify-center"
-                   :class="selectedTable?.id === table.id 
-                     ? 'bg-primary-500 text-white' 
-                     : table.status === 'available' 
-                       ? 'bg-slate-100 text-slate-600' 
-                       : 'bg-orange-100 text-orange-600'">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10V7h18v3m-3 0v11M6 10v11m-3-11h18" />
-                </svg>
+              <div
+                class="w-11 h-11 rounded-ds-md flex items-center justify-center border border-ds-outline-variant"
+                :class="selectedTable?.id === table.id
+                  ? 'bg-ds-primary text-ds-on-primary border-ds-primary'
+                  : 'bg-ds-surface-low text-ds-primary'"
+              >
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">table_restaurant</span>
               </div>
 
-              <!-- Table Info -->
               <div class="text-center">
-                <h3 class="font-bold text-slate-800 text-sm">{{ table.name }}</h3>
-                <div class="flex items-center justify-center gap-1 mt-1">
-                  <span class="text-xs text-slate-500">{{ table.capacity || 4 }} kursi</span>
-                  <span class="w-1 h-1 bg-slate-300 rounded-full"></span>
-                  <span class="text-xs capitalize"
-                        :class="table.status === 'available' ? 'text-emerald-600' : 'text-orange-600'">
-                    {{ table.status === 'available' ? 'Tersedia' : 'Terisi' }}
+                <h3 class="font-title text-title-sm text-ds-on-surface">{{ table.name }}</h3>
+                <p class="font-body text-body-sm text-ds-on-surface-variant tabular-nums">
+                  {{ table.capacity || 4 }} kursi ·
+                  <span :class="table.status === 'available' ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-ds-primary font-semibold'">
+                    {{ table.status === 'available' ? 'Tersedia' : 'Aktif' }}
                   </span>
-                </div>
-              </div>
-
-              <!-- Selected Indicator -->
-              <div v-if="selectedTable?.id === table.id" class="absolute top-2 right-2 text-primary-500">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                </svg>
+                </p>
               </div>
             </button>
           </div>
 
-          <!-- Empty State -->
-          <div v-else class="text-center py-12">
-            <div class="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10V7h18v3m-3 0v11M6 10v11m-3-11h18" />
-              </svg>
+          <div v-else class="text-center py-12 flex flex-col items-center gap-gutter-sm">
+            <div class="w-14 h-14 rounded-full bg-ds-surface-container border border-ds-outline-variant flex items-center justify-center text-ds-on-surface-variant">
+              <span class="material-symbols-outlined text-[28px]" aria-hidden="true">table_restaurant</span>
             </div>
-            <h3 class="font-bold text-slate-600 mb-1">Tidak Ada Meja Tersedia</h3>
-            <p class="text-xs text-slate-400">Semua meja sedang terisi</p>
+            <h3 class="font-title text-title-sm text-ds-on-surface">Tidak Ada Meja Tersedia</h3>
+            <p class="font-body text-body-sm text-ds-on-surface-variant">Semua meja sedang terisi saat ini.</p>
           </div>
         </div>
 
         <!-- Modal Footer -->
-        <div class="px-6 pb-6 pt-3 border-t border-slate-100">
-          <div class="flex gap-3">
-            <button @click="closeTableModal" class="flex-1 py-3 rounded-xl text-slate-400 font-bold text-sm hover:bg-slate-50 transition-all">
-              Batal
-            </button>
-            <button 
-              v-if="selectedTable" 
-              @click="selectTable(selectedTable)" 
-              class="flex-[2] bg-primary-500 py-3 rounded-xl text-white font-bold text-sm shadow-lg shadow-primary-500/20 hover:bg-primary-600 transition-all active:scale-[0.98]"
-            >
-              Pilih {{ selectedTable.name }}
-            </button>
-          </div>
-        </div>
+        <footer class="px-page-margin py-gutter-md border-t border-ds-outline-variant bg-ds-surface-lowest flex gap-gutter-sm shrink-0">
+          <DsButton variant="secondary" size="md" class="flex-1" @click="closeTableModal">
+            <span>Batal</span>
+          </DsButton>
+          <DsButton
+            v-if="selectedTable"
+            variant="primary"
+            size="md"
+            class="flex-[2]"
+            @click="selectTable(selectedTable)"
+          >
+            <span>Pilih {{ selectedTable.name }}</span>
+          </DsButton>
+        </footer>
       </div>
     </div>
 
     <!-- Transfer Bank List Modal -->
-    <div v-if="showTransferModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end justify-center z-[200] animate-fade-in" @click="showTransferModal = false">
-      <div @click.stop class="bg-white dark:bg-slate-800 rounded-t-2xl w-full max-w-md shadow-2xl overflow-hidden animate-slide-up max-h-[75vh] flex flex-col">
+    <div
+      v-if="showTransferModal"
+      class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[200] overscroll-none animate-fade-in"
+      @click="showTransferModal = false"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pilih Bank Transfer"
+        @click.stop
+        class="bg-ds-surface text-ds-on-surface rounded-t-ds-xl sm:rounded-ds-xl border border-ds-outline-variant w-full max-w-md overflow-hidden animate-slide-up max-h-[78vh] flex flex-col"
+      >
         <!-- Header -->
-        <div class="px-4 py-2.5 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between shrink-0">
-          <button @click="showTransferModal = false" class="flex items-center gap-1 text-primary-600 dark:text-primary-400 hover:text-primary-700 transition-all -ml-1">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
-            </svg>
-            <span class="text-xs font-bold">Kembali</span>
-          </button>
-          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Pilih Bank</h2>
-          <div class="w-14"></div>
-        </div>
+        <header class="px-page-margin py-gutter-md border-b border-ds-outline-variant flex items-center justify-between gap-gutter-md shrink-0">
+          <div class="flex items-center gap-gutter-md min-w-0">
+            <DsButton variant="icon" size="sm" aria-label="Kembali" @click="showTransferModal = false">
+              <span class="material-symbols-outlined text-title-md text-ds-on-surface" aria-hidden="true">arrow_back</span>
+            </DsButton>
+            <h2 class="font-title text-title-md text-ds-on-surface truncate">Pilih Bank Transfer</h2>
+          </div>
+          <DsButton variant="icon" size="sm" aria-label="Tutup" @click="showTransferModal = false">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </DsButton>
+        </header>
 
         <!-- Bank List -->
-        <div class="flex-1 overflow-y-auto p-3 space-y-2">
+        <div class="flex-1 overflow-y-auto overscroll-contain p-page-margin flex flex-col gap-gutter-sm">
           <button
-            v-for="bank in transferMethods" 
+            v-for="bank in transferMethods"
             :key="bank.id"
+            type="button"
             @click="selectTransferBank(bank)"
-            class="w-full bg-slate-50 dark:bg-slate-700/50 rounded-xl p-2.5 border transition-all text-left"
-            :class="selectedTransferMethod?.id === bank.id 
-              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' 
-              : 'border-slate-200 dark:border-slate-600 hover:border-slate-300 dark:hover:border-slate-500 active:scale-[0.98]'"
+            class="w-full rounded-ds-lg p-gutter-md border flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change active:scale-[0.99]"
+            :class="selectedTransferMethod?.id === bank.id
+              ? 'border-ds-primary bg-ds-surface-container'
+              : 'border-ds-outline-variant bg-ds-surface-lowest hover:bg-ds-surface-low'"
           >
-            <div class="flex items-center gap-2">
-              <!-- Bank Name & Number -->
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-1.5 mb-1">
-                  <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
-                    {{ bank.name }}
-                  </h3>
-                  <div v-if="selectedTransferMethod?.id === bank.id" class="shrink-0 w-4 h-4 bg-primary-500 rounded-full flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-2.5 w-2.5 text-white" viewBox="0 0 20 20" fill="currentColor">
-                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                    </svg>
-                  </div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <span class="text-xs font-mono font-semibold text-slate-600 dark:text-slate-300">
-                    {{ bank.account_number }}
-                  </span>
-                  <span v-if="bank.account_name" class="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                    • {{ bank.account_name }}
-                  </span>
-                </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-gutter-xs mb-0.5">
+                <h3 class="font-title text-title-sm text-ds-on-surface truncate">
+                  {{ bank.name }}
+                </h3>
+                <span
+                  v-if="selectedTransferMethod?.id === bank.id"
+                  class="material-symbols-outlined ms-filled text-title-sm text-ds-primary shrink-0"
+                  aria-hidden="true"
+                >check_circle</span>
               </div>
-
-              <!-- Copy Button -->
-              <button 
-                @click.stop="copyToClipboard(bank.account_number, 'Nomor rekening')"
-                class="shrink-0 w-7 h-7 bg-green-500 hover:bg-green-600 rounded-lg flex items-center justify-center text-white transition-all active:scale-90"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
-              </button>
+              <div class="flex items-center gap-gutter-xs flex-wrap">
+                <span class="font-mono text-mono-sm text-ds-on-surface tabular-nums">
+                  {{ bank.account_number }}
+                </span>
+                <span v-if="bank.account_name" class="font-body text-body-sm text-ds-on-surface-variant truncate">
+                  · {{ bank.account_name }}
+                </span>
+              </div>
             </div>
+
+            <button
+              type="button"
+              :aria-label="'Salin nomor rekening ' + bank.name"
+              @click.stop="copyToClipboard(bank.account_number, 'Nomor rekening')"
+              class="shrink-0 w-9 h-9 rounded-full bg-ds-surface-container text-ds-primary border border-ds-outline-variant inline-flex items-center justify-center hover:bg-ds-surface-high active:scale-90 transition-transform"
+            >
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">content_copy</span>
+            </button>
           </button>
 
-          <!-- Empty State -->
           <div v-if="transferMethods.length === 0" class="text-center py-8">
-            <div class="w-10 h-10 bg-slate-100 dark:bg-slate-700 rounded-lg flex items-center justify-center mx-auto mb-2">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-              </svg>
-            </div>
-            <p class="text-xs text-slate-400 dark:text-slate-500">Tidak ada bank tersedia</p>
+            <span class="material-symbols-outlined text-[32px] text-ds-on-surface-variant/50 mb-1" aria-hidden="true">account_balance</span>
+            <p class="font-body text-body-sm text-ds-on-surface-variant">Tidak ada rekening bank tersedia.</p>
           </div>
         </div>
 
         <!-- Footer Button -->
-        <div v-if="selectedTransferMethod" class="p-3 border-t border-slate-100 dark:border-slate-700 shrink-0">
-          <button 
-            @click="showTransferModal = false"
-            class="w-full bg-primary-500 text-white font-bold py-2 rounded-lg shadow-md shadow-primary-500/25 hover:bg-primary-600 transition-all active:scale-[0.98] text-xs"
-          >
-            Lanjutkan
-          </button>
-        </div>
+        <footer v-if="selectedTransferMethod" class="p-page-margin border-t border-ds-outline-variant bg-ds-surface-lowest shrink-0">
+          <DsButton variant="primary" size="md" class="w-full py-gutter-md" @click="showTransferModal = false">
+            <span>Lanjutkan dengan {{ selectedTransferMethod.name }}</span>
+          </DsButton>
+        </footer>
       </div>
     </div>
+
   </div>
 </template>
 
@@ -988,11 +1127,10 @@ async function printReceipt(transactionData) {
 }
 
 .animate-slide-up {
-  animation: slide-up 0.3s ease-out;
+  animation: slide-up 220ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .animate-fade-in {
-  animation: fade-in 0.2s ease-out;
+  animation: fade-in 200ms ease-out;
 }
 </style>
-

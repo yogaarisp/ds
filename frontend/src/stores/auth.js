@@ -2,12 +2,12 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authApi } from '../api'
 import router from '../router'
-import Swal from 'sweetalert2'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
   const token = ref(null)
   const loading = ref(false)
+  const showAuthPrompt = ref(false)
 
   const isAuthenticated = computed(() => !!token.value)
   const isOwner = computed(() => user.value?.role === 'owner')
@@ -24,32 +24,12 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function promptAuthChoice() {
-    const result = await Swal.fire({
-      title: 'Sudah punya akun belum?',
-      text: 'Silakan login jika sudah punya akun, atau daftar jika belum.',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Sudah, Mau Login',
-      cancelButtonText: 'Belum, Mau Daftar',
-      confirmButtonColor: '#f97316', // primary orange
-      cancelButtonColor: '#64748b', // slate
-      reverseButtons: true,
-      width: '320px',
-      customClass: {
-        popup: 'rounded-2xl',
-        title: 'text-lg font-bold',
-        htmlContainer: 'text-sm',
-        confirmButton: 'px-4 py-2 rounded-xl text-sm font-bold',
-        cancelButton: 'px-4 py-2 rounded-xl text-sm font-bold'
-      }
-    })
+  function promptAuthChoice() {
+    showAuthPrompt.value = true
+  }
 
-    if (result.isConfirmed) {
-      router.push('/customer/login')
-    } else if (result.dismiss === Swal.DismissReason.cancel) {
-      router.push('/customer/register')
-    }
+  function closeAuthPrompt() {
+    showAuthPrompt.value = false
   }
 
   async function login(email, password) {
@@ -166,6 +146,8 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     fetchUser,
+    showAuthPrompt,
     promptAuthChoice,
+    closeAuthPrompt,
   }
 })

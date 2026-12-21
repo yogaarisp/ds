@@ -1,18 +1,23 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import api, { STORAGE_BASE_URL } from '@/api'
+import api from '@/api'
+import Swal from 'sweetalert2'
 import LazyImage from '@/components/LazyImage.vue'
-import { useCartStore } from '@/stores/cart'
+import { useSettingsStore } from '@/stores/settings'
+import DsButton from '@/components/customer/DsButton.vue'
+import DsCard from '@/components/customer/DsCard.vue'
 
 const route = useRoute()
 const router = useRouter()
+const settingsStore = useSettingsStore()
+
 const order = ref(null)
 const loading = ref(true)
-const cartStore = useCartStore()
 const pollInterval = ref(null)
 
 onMounted(() => {
+  settingsStore.loadSettings()
   fetchOrderDetail()
   startPolling()
 })
@@ -24,7 +29,7 @@ onUnmounted(() => {
 function startPolling() {
   pollInterval.value = setInterval(() => {
     if (order.value && order.value.status === 'pending') {
-      fetchOrderDetail(true) // true for background fetch
+      fetchOrderDetail(true)
     } else if (order.value && order.value.status !== 'pending') {
       stopPolling()
     }
@@ -42,13 +47,7 @@ async function fetchOrderDetail(silent = false) {
   if (!silent) loading.value = true
   try {
     const response = await api.get(`/transactions/${route.params.id}`)
-    const prevStatus = order.value?.status
     order.value = response.data
-    
-    // If status just changed to completed, clear table session
-    if (prevStatus === 'pending' && order.value.status === 'completed') {
-       // Table session clearing is now handled by timeout in CustomerLayout
-    }
   } catch (error) {
     console.error('Failed to fetch order detail:', error)
   } finally {
@@ -56,14 +55,92 @@ async function fetchOrderDetail(silent = false) {
   }
 }
 
+function openHelpModal() {
+  const phone = settingsStore.settings?.store_phone
+  const instagram = settingsStore.settings?.store_instagram?.replace('@', '')
+
+  Swal.fire({
+    title: 'Bantuan & Kontak',
+    html: `
+      <div class="flex flex-col gap-2.5 mt-3 text-left">
+        ${phone ? `
+          <a href="https://wa.me/${phone.replace(/^0/, '62')}" target="_blank" class="flex items-center gap-3 bg-[#FFF1ED] hover:bg-[#FFE9E3] p-3 rounded-xl border border-[#E1BFB5] transition-colors">
+            <div class="w-9 h-9 bg-[#A73400] text-white rounded-lg flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]">chat</span>
+            </div>
+            <div>
+              <span class="block font-title text-title-sm text-[#261814]">WhatsApp Kasir / Pelayan</span>
+              <span class="block font-body text-body-sm text-[#594139]">${phone}</span>
+            </div>
+          </a>
+        ` : ''}
+
+        ${instagram ? `
+          <a href="https://instagram.com/${instagram}" target="_blank" class="flex items-center gap-3 bg-[#FFF1ED] hover:bg-[#FFE9E3] p-3 rounded-xl border border-[#E1BFB5] transition-colors">
+            <div class="w-9 h-9 bg-[#A73400] text-white rounded-lg flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]">photo_camera</span>
+            </div>
+            <div>
+              <span class="block font-title text-title-sm text-[#261814]">Instagram Resmi</span>
+              <span class="block font-body text-body-sm text-[#594139]">@${instagram}</span>
+            </div>
+          </a>
+        ` : ''}
+
+        ${!phone && !instagram ? '<p class="font-body text-body-sm text-[#594139] py-3 text-center">Silakan hubungi kasir atau pelayan terdekat.</p>' : ''}
+      </div>
+    `,
+    showConfirmButton: false,
+    showCloseButton: true,
+    width: '320px',
+    customClass: {
+      popup: 'rounded-2xl p-0 overflow-hidden',
+      title: 'font-title text-title-md text-[#261814] pt-5',
+      htmlContainer: 'px-5 pb-5 pt-0 m-0',
+      closeButton: 'focus:outline-none'
+    }
+  })
+}
+
+const statusHeadline = computed(() => {
+  switch (order.value?.status) {
+    case 'pending': return 'Pesanan Sedang Dikukus'
+    case 'completed': return 'Pesanan Telah Disajikan'
+    case 'cancelled': return 'Pesanan Dibatalkan'
+    default: return 'Status Pesanan'
+  }
+})
+
+const statusDescription = computed(() => {
+  if (!order.value) return ''
+  if (order.value.status === 'pending') {
+    if (order.value.table?.name) {
+      return `Pesananmu sedang disiapkan dan langsung diantar ke ${order.value.table.name}.`
+    }
+    return 'Pesananmu sedang disiapkan. Silakan ambil di kasir saat sudah siap.'
+  }
+  if (order.value.status === 'completed') {
+    return 'Terima kasih sudah memesan di Dimsum Sarang. Selamat menikmati!'
+  }
+  if (order.value.status === 'cancelled') {
+    return 'Pesanan ini telah dibatalkan. Silakan hubungi kasir jika ada pertanyaan.'
+  }
+  return ''
+})
+
+const paymentBadgeLabel = computed(() => {
+  if (!order.value) return ''
+  const methodName = order.value.payment_method?.name || 'Kasir'
+  if (order.value.status === 'cancelled') return 'Dibatalkan'
+  if (order.value.payment_status === 'paid' || order.value.paid_amount >= order.value.total) {
+    return `Lunas · ${methodName}`
+  }
+  return `Menunggu · ${methodName}`
+})
+
 function formatCurrency(value) {
-  const val = Number(value) || 0
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }).format(val)
+  const num = Math.round(Number(value) || 0)
+  return 'Rp' + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 }
 
 function formatDate(dateString) {
@@ -71,35 +148,19 @@ function formatDate(dateString) {
   const date = new Date(dateString)
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
-    month: 'long',
+    month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit'
   }).format(date)
 }
 
-function getStatusColor(status) {
-  switch (status) {
-    case 'pending': return 'bg-yellow-100 text-yellow-700 border-yellow-200'
-    case 'completed': return 'bg-green-100 text-green-700 border-green-200'
-    case 'cancelled': return 'bg-red-100 text-red-700 border-red-200'
-    default: return 'bg-slate-100 text-slate-700 border-slate-200'
-  }
-}
-
-function getStatusLabel(status) {
-  switch (status) {
-    case 'pending': return 'Diproses'
-    case 'completed': return 'Selesai'
-    case 'cancelled': return 'Dibatalkan'
-    default: return status
-  }
-}
-
 function getItemImage(item) {
-  if (item.product?.image) return `${STORAGE_BASE_URL}/${item.product.image}`
-  if (item.package?.image) return `${STORAGE_BASE_URL}/${item.package.image}`
-  return null
+  return item.package_combination?.image || item.product?.image || item.package?.image || null
+}
+
+function getItemName(item) {
+  return item.product?.name || item.package_combination?.name || item.package?.name || item.name || 'Item'
 }
 
 function goBack() {
@@ -108,114 +169,262 @@ function goBack() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 pb-20">
-    <!-- Header -->
-    <div class="bg-white sticky top-0 z-10 px-4 py-4 shadow-sm border-b border-slate-100 flex items-center gap-4">
-      <button @click="goBack" class="p-2 hover:bg-slate-50 rounded-full transition-colors">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 text-slate-600">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-        </svg>
-      </button>
-      <h1 class="text-xl font-bold text-slate-800">Detail Pesanan</h1>
-    </div>
+  <div class="min-h-screen max-w-md mx-auto bg-ds-surface text-ds-on-surface font-body flex flex-col ds-motion transition-colors">
 
-    <div v-if="loading" class="p-4 space-y-4">
-      <div class="h-32 bg-white rounded-2xl animate-pulse"></div>
-      <div class="h-64 bg-white rounded-2xl animate-pulse"></div>
-    </div>
+    <!-- Contextual Sticky Header -->
+    <header class="sticky top-0 z-20 bg-ds-surface border-b border-ds-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <DsButton variant="icon" size="sm" aria-label="Kembali" @click="goBack">
+          <span class="material-symbols-outlined text-title-md text-ds-on-surface" aria-hidden="true">arrow_back</span>
+        </DsButton>
+        <h1 class="font-title text-title-md text-ds-on-surface truncate">Detail Pesanan</h1>
+      </div>
 
-    <div v-else-if="order" class="p-4 space-y-4">
-      <!-- Status Card -->
-      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
-        <div class="flex justify-between items-start mb-4">
-          <div>
-            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Nomor Invoice</p>
-            <p class="text-lg font-black text-slate-800">#{{ order.invoice_number }}</p>
-          </div>
-          <div class="flex flex-col items-end gap-2">
-            <span class="px-3 py-1.5 rounded-xl text-[10px] font-bold border uppercase tracking-widest" :class="getStatusColor(order.status)">
-              {{ getStatusLabel(order.status) }}
+      <DsButton variant="icon" size="sm" aria-label="Bantuan pesanan" @click="openHelpModal">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">help_outline</span>
+      </DsButton>
+    </header>
+
+    <!-- Loading Skeleton -->
+    <main v-if="loading" class="flex-1 px-page-margin pt-gutter-lg pb-6 flex flex-col gap-gutter-md">
+      <div class="h-52 rounded-ds-lg bg-ds-surface-high border border-ds-outline-variant animate-pulse"></div>
+      <div class="h-64 rounded-ds-lg bg-ds-surface-high border border-ds-outline-variant animate-pulse"></div>
+    </main>
+
+    <!-- Order Content -->
+    <main v-else-if="order" class="flex-1 px-page-margin pt-gutter-lg pb-6 flex flex-col gap-section">
+
+      <!-- 1. Live Status & Progress Card -->
+      <section aria-label="Status Pesanan">
+        <DsCard variant="elevated" radius="lg" padding="lg" class="flex flex-col gap-gutter-lg">
+          <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="font-mono text-mono-sm text-ds-on-surface bg-ds-surface-low px-gutter-sm py-gutter-xs rounded-ds-sm border border-ds-outline-variant tabular-nums">
+                #{{ order.invoice_number }}
+              </span>
+              <span class="font-label text-label-md text-ds-on-surface-variant truncate">
+                {{ order.table?.name ? `Dine-in · ${order.table.name}` : 'Takeaway' }}
+              </span>
+            </div>
+
+            <span
+              class="px-gutter-md py-gutter-xs rounded-full font-label text-label-md shrink-0"
+              :class="order.status === 'cancelled'
+                ? 'bg-ds-error-container text-ds-on-error-container'
+                : 'bg-ds-surface-container text-ds-primary'"
+            >
+              {{ paymentBadgeLabel }}
             </span>
-            <div v-if="order.table" class="bg-emerald-50 text-emerald-600 px-2 py-1 rounded-lg border border-emerald-100 flex items-center gap-1.5">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10V7h18v3m-3 0v11M6 10v11m-3-11h18" />
-              </svg>
-              <span class="text-[10px] font-black uppercase">{{ order.table.name }}</span>
-            </div>
           </div>
-        </div>
-        
-        <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
-          <div>
-            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Pemesan</p>
-            <p class="text-xs font-bold text-slate-700 capitalize mb-2">
-              {{ order.customer?.name || order.customer_name || 'Guest' }}
+
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-headline text-headline-lg-mobile text-ds-on-surface leading-tight">
+              {{ statusHeadline }}
+            </h2>
+            <p class="font-body text-body-md text-ds-on-surface-variant">
+              {{ statusDescription }}
             </p>
-            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Tanggal Pesanan</p>
-            <p class="text-xs font-medium text-slate-700">{{ formatDate(order.created_at) }}</p>
           </div>
-          <div class="text-right">
-            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Metode Bayar</p>
-            <p class="text-xs font-medium text-slate-700">{{ order.payment_method?.name || 'Cash' }}</p>
-          </div>
-        </div>
-      </div>
 
-      <!-- Items Card -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div class="p-4 border-b border-slate-50">
-          <h2 class="text-sm font-bold text-slate-800">Daftar Item</h2>
-        </div>
-        
-        <div class="divide-y divide-slate-50">
-          <div v-for="item in order.items" :key="item.id" class="p-4 flex gap-3">
-            <div class="w-16 h-16 rounded-xl bg-slate-50 border border-slate-100 flex-shrink-0 overflow-hidden">
-              <LazyImage v-if="getItemImage(item)" :src="getItemImage(item)" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full flex items-center justify-center text-[10px] font-bold text-slate-300">NO IMG</div>
+          <!-- 3-Step Order Progress Tracker -->
+          <div v-if="order.status !== 'cancelled'" class="grid grid-cols-3 gap-gutter-sm pt-gutter-xs">
+            <!-- Step 1: Diterima -->
+            <div class="flex flex-col items-center gap-gutter-xs text-center">
+              <div class="w-9 h-9 rounded-full bg-ds-primary text-ds-on-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">check</span>
+              </div>
+              <span class="font-label text-label-md text-ds-on-surface">Diterima</span>
             </div>
+
+            <!-- Step 2: Dikukus -->
+            <div class="flex flex-col items-center gap-gutter-xs text-center">
+              <div
+                class="w-9 h-9 rounded-full flex items-center justify-center"
+                :class="order.status === 'completed'
+                  ? 'bg-ds-primary text-ds-on-primary'
+                  : 'bg-ds-surface-container text-ds-primary border-2 border-ds-primary'"
+              >
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">
+                  {{ order.status === 'completed' ? 'check' : 'soup_kitchen' }}
+                </span>
+              </div>
+              <span
+                class="font-label text-label-md"
+                :class="order.status === 'completed' ? 'text-ds-on-surface' : 'text-ds-primary'"
+              >
+                Dikukus
+              </span>
+            </div>
+
+            <!-- Step 3: Disajikan -->
+            <div class="flex flex-col items-center gap-gutter-xs text-center">
+              <div
+                class="w-9 h-9 rounded-full flex items-center justify-center"
+                :class="order.status === 'completed'
+                  ? 'bg-ds-primary text-ds-on-primary'
+                  : 'bg-ds-surface-low text-ds-on-surface-variant border border-ds-outline-variant'"
+              >
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">
+                  {{ order.status === 'completed' ? 'check' : 'room_service' }}
+                </span>
+              </div>
+              <span
+                class="font-label text-label-md"
+                :class="order.status === 'completed' ? 'text-ds-primary' : 'text-ds-on-surface-variant'"
+              >
+                Disajikan
+              </span>
+            </div>
+          </div>
+
+          <!-- Cancelled Banner -->
+          <div
+            v-else
+            class="rounded-ds-md bg-ds-error-container text-ds-on-error-container p-gutter-md flex items-center gap-gutter-sm"
+          >
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">cancel</span>
+            <p class="font-body text-body-sm">Pesanan dibatalkan dan tidak dilanjutkan ke dapur.</p>
+          </div>
+
+          <!-- Meta Details -->
+          <div class="grid grid-cols-2 gap-gutter-md pt-gutter-md border-t border-ds-outline-variant">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="font-label text-label-sm text-ds-on-surface-variant uppercase tracking-wide">Pemesan</span>
+              <span class="font-title text-title-sm text-ds-on-surface truncate capitalize">
+                {{ order.customer?.name || order.customer_name || 'Guest' }}
+              </span>
+            </div>
+            <div class="flex flex-col gap-0.5 text-right min-w-0">
+              <span class="font-label text-label-sm text-ds-on-surface-variant uppercase tracking-wide">Waktu Pesan</span>
+              <span class="font-body text-body-sm text-ds-on-surface tabular-nums">
+                {{ formatDate(order.created_at) }}
+              </span>
+            </div>
+          </div>
+        </DsCard>
+      </section>
+
+      <!-- 2. Active Order Items Breakdown -->
+      <section aria-label="Rincian Pesanan" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h3 class="font-title text-title-md text-ds-on-surface">Rincian Pesanan</h3>
+          <span class="font-label text-label-md text-ds-on-surface-variant tabular-nums">
+            {{ order.items?.length || 0 }} item
+          </span>
+        </div>
+
+        <div class="bg-ds-surface-lowest rounded-ds-lg border border-ds-outline-variant divide-y divide-ds-outline-variant overflow-hidden">
+          <div
+            v-for="item in order.items || []"
+            :key="item.id"
+            class="p-gutter-md flex items-start gap-gutter-md"
+          >
+            <div class="w-12 h-12 rounded-ds bg-ds-surface-low border border-ds-outline-variant shrink-0 overflow-hidden">
+              <LazyImage
+                v-if="getItemImage(item)"
+                :src="getItemImage(item)"
+                :alt="getItemName(item)"
+                class="w-full h-full object-cover block"
+              />
+              <div v-else class="w-full h-full flex items-center justify-center text-ds-primary/60">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">ramen_dining</span>
+              </div>
+            </div>
+
             <div class="flex-1 min-w-0">
-              <p class="text-sm font-bold text-slate-800 line-clamp-1 mb-0.5">
-                {{ item.product?.name || item.package?.name || item.package_combination?.name || 'Item' }}
+              <p class="font-title text-title-sm text-ds-on-surface leading-snug">
+                {{ item.quantity }}x {{ getItemName(item) }}
               </p>
-              <p class="text-xs text-slate-500 mb-2">{{ item.quantity }}x {{ formatCurrency(item.unit_price || (item.subtotal/item.quantity)) }}</p>
-              <p class="text-sm font-black text-orange-600">{{ formatCurrency(item.subtotal) }}</p>
+              <p v-if="item.note" class="font-body text-body-sm text-ds-secondary italic">
+                {{ item.note }}
+              </p>
+              <p v-else class="font-body text-body-sm text-ds-on-surface-variant tabular-nums">
+                {{ formatCurrency(item.unit_price || (item.subtotal / (item.quantity || 1))) }} / item
+              </p>
             </div>
+
+            <span class="font-label text-label-md text-ds-on-surface tabular-nums shrink-0">
+              {{ formatCurrency(item.subtotal) }}
+            </span>
+          </div>
+
+          <!-- Summary Footer -->
+          <div class="p-gutter-md bg-ds-surface-low flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-sm text-ds-on-surface-variant">Subtotal</span>
+              <span class="font-body text-body-sm text-ds-on-surface tabular-nums">
+                {{ formatCurrency(order.subtotal ?? order.total) }}
+              </span>
+            </div>
+            <div v-if="order.discount > 0" class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-sm text-ds-on-surface-variant">Diskon</span>
+              <span class="font-body text-body-sm text-ds-primary tabular-nums">
+                -{{ formatCurrency(order.discount) }}
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-ds-outline-variant">
+              <span class="font-title text-title-sm text-ds-on-surface">Total Pembayaran</span>
+              <span class="font-title text-title-md text-ds-primary tabular-nums">
+                {{ formatCurrency(order.total) }}
+              </span>
+            </div>
+            <template v-if="order.paid_amount > 0">
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+                <span class="font-body text-body-sm text-ds-on-surface-variant">Jumlah Dibayar</span>
+                <span class="font-label text-label-md text-ds-on-surface tabular-nums">
+                  {{ formatCurrency(order.paid_amount) }}
+                </span>
+              </div>
+              <div v-if="order.change_amount > 0" class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-body text-body-sm text-ds-on-surface-variant">Kembalian</span>
+                <span class="font-label text-label-md text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  {{ formatCurrency(order.change_amount) }}
+                </span>
+              </div>
+            </template>
           </div>
         </div>
 
-        <!-- Summary -->
-        <div class="bg-slate-50/50 p-4 space-y-2">
-          <div class="flex justify-between items-center text-sm">
-            <span class="text-slate-500">Subtotal</span>
-            <span class="text-slate-700 font-medium">{{ formatCurrency(order.subtotal) }}</span>
-          </div>
-          <div v-if="order.discount > 0" class="flex justify-between items-center text-sm">
-            <span class="text-slate-500">Diskon</span>
-            <span class="text-red-500 font-medium">-{{ formatCurrency(order.discount) }}</span>
-          </div>
-          <div class="flex justify-between items-center pt-2 border-t border-slate-200">
-            <span class="text-base font-bold text-slate-800">Total Pembayaran</span>
-            <span class="text-xl font-black text-orange-600">{{ formatCurrency(order.total) }}</span>
-          </div>
-        </div>
-      </div>
+        <!-- Action Row -->
+        <div class="grid grid-cols-2 gap-gutter-md">
+          <button
+            type="button"
+            @click="openHelpModal"
+            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-ds-surface-lowest text-ds-on-surface border border-ds-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-ds-surface-low active:scale-95"
+          >
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">support_agent</span>
+            <span>Panggil Pelayan</span>
+          </button>
 
-      <!-- Payment Details if any -->
-      <div v-if="order.paid_amount > 0" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
-        <div class="flex justify-between items-center text-sm">
-          <span class="text-slate-500">Jumlah Dibayar</span>
-          <span class="text-slate-700 font-bold">{{ formatCurrency(order.paid_amount) }}</span>
+          <router-link
+            to="/customer/menu"
+            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-ds-primary text-ds-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-ds-primary-container active:scale-95"
+          >
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">add</span>
+            <span>Tambah Pesanan</span>
+          </router-link>
         </div>
-        <div v-if="order.change_amount > 0" class="flex justify-between items-center text-sm">
-          <span class="text-slate-500">Kembalian</span>
-          <span class="text-green-600 font-bold">{{ formatCurrency(order.change_amount) }}</span>
-        </div>
-      </div>
-    </div>
+      </section>
 
-    <div v-else class="p-12 text-center">
-      <p class="text-slate-500">Pesanan tidak ditemukan</p>
-      <button @click="goBack" class="mt-4 text-orange-600 font-bold">Kembali</button>
-    </div>
+    </main>
+
+    <!-- Not Found State -->
+    <main v-else class="flex-1 px-page-margin flex items-center justify-center py-12">
+      <DsCard variant="low" radius="lg" padding="lg" class="w-full text-center flex flex-col items-center gap-gutter-md">
+        <div class="w-14 h-14 rounded-full bg-ds-surface-container border border-ds-outline-variant flex items-center justify-center text-ds-primary">
+          <span class="material-symbols-outlined text-[28px]" aria-hidden="true">receipt_long</span>
+        </div>
+        <div class="space-y-1">
+          <h2 class="font-title text-title-md text-ds-on-surface">Pesanan tidak ditemukan</h2>
+          <p class="font-body text-body-sm text-ds-on-surface-variant">
+            Pastikan nomor pesanan benar atau kembali ke halaman sebelumnya.
+          </p>
+        </div>
+        <DsButton variant="secondary" size="md" @click="goBack">
+          <span>Kembali</span>
+        </DsButton>
+      </DsCard>
+    </main>
+
   </div>
 </template>

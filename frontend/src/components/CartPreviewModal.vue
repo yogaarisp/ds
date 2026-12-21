@@ -1,15 +1,15 @@
 <script setup>
-import { computed } from 'vue'
+import { watch, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
-import { STORAGE_BASE_URL } from '@/api'
 import LazyImage from './LazyImage.vue'
+import DsButton from './customer/DsButton.vue'
 
 const props = defineProps({
   show: {
     type: Boolean,
-    default: false
-  }
+    default: false,
+  },
 })
 
 const emit = defineEmits(['close'])
@@ -17,14 +17,50 @@ const emit = defineEmits(['close'])
 const router = useRouter()
 const cartStore = useCartStore()
 
+let prevBodyOverflow = ''
+let prevHtmlOverflow = ''
+let prevBodyOverscroll = ''
+let prevHtmlOverscroll = ''
+let isScrollLocked = false
+
+function lockBodyScroll() {
+  if (isScrollLocked || typeof document === 'undefined') return
+  prevBodyOverflow = document.body.style.overflow
+  prevHtmlOverflow = document.documentElement.style.overflow
+  prevBodyOverscroll = document.body.style.overscrollBehavior
+  prevHtmlOverscroll = document.documentElement.style.overscrollBehavior
+  document.body.style.overflow = 'hidden'
+  document.documentElement.style.overflow = 'hidden'
+  document.body.style.overscrollBehavior = 'none'
+  document.documentElement.style.overscrollBehavior = 'none'
+  isScrollLocked = true
+}
+
+function unlockBodyScroll() {
+  if (!isScrollLocked || typeof document === 'undefined') return
+  document.body.style.overflow = prevBodyOverflow
+  document.documentElement.style.overflow = prevHtmlOverflow
+  document.body.style.overscrollBehavior = prevBodyOverscroll
+  document.documentElement.style.overscrollBehavior = prevHtmlOverscroll
+  isScrollLocked = false
+}
+
+watch(
+  () => props.show,
+  (isOpen) => {
+    if (isOpen) lockBodyScroll()
+    else unlockBodyScroll()
+  },
+  { immediate: true }
+)
+
+onUnmounted(() => {
+  unlockBodyScroll()
+})
+
 function formatCurrency(value) {
-  const val = Number(value) || 0
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }).format(val)
+  const num = Math.round(Number(value) || 0)
+  return 'Rp' + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 }
 
 function handleCheckout() {
@@ -39,91 +75,137 @@ function handleClearAll() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-[45] pointer-events-none flex flex-col justify-end">
+  <div class="fixed inset-0 z-[55] pointer-events-none flex flex-col justify-end items-center overscroll-none ds-motion">
     <!-- Backdrop -->
     <Transition name="fade">
-      <div 
-        v-if="show" 
-        class="absolute inset-0 bg-black/40 backdrop-blur-[2px] pointer-events-auto"
+      <div
+        v-if="show"
+        class="absolute inset-0 bg-black/50 pointer-events-auto touch-none"
         @click="emit('close')"
+        @wheel.prevent
+        @touchmove.prevent
       ></div>
     </Transition>
 
-    <!-- Modal Content -->
+    <!-- Sheet Content -->
     <Transition name="slide-up">
-      <div 
-        v-if="show" 
-        class="relative w-full bg-white rounded-t-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.12)] pointer-events-auto flex flex-col max-h-[85vh] mb-0"
+      <div
+        v-if="show"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Ringkasan Keranjang"
+        class="relative w-full max-w-md bg-ds-surface text-ds-on-surface font-body rounded-t-ds-xl border border-ds-outline-variant shadow-[0_-8px_32px_rgba(38,24,20,0.18)] pointer-events-auto flex flex-col max-h-[82vh] overflow-hidden"
       >
         <!-- Header -->
-        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-          <h3 class="font-medium text-slate-800 text-[10px]">{{ cartStore.totalItems }} Item</h3>
-          <button 
-            @click="handleClearAll"
-            class="flex items-center gap-1 text-slate-400 hover:text-red-500 transition-colors text-[10px] font-medium"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-3.5 h-3.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-            </svg>
-            Hapus Semua
-          </button>
-        </div>
+        <header class="flex items-center justify-between px-page-margin py-gutter-md border-b border-ds-outline-variant shrink-0 bg-ds-surface">
+          <div class="flex items-center gap-gutter-sm">
+            <h3 class="font-title text-title-md text-ds-on-surface">Keranjang</h3>
+            <span class="px-gutter-sm py-0.5 rounded-full bg-ds-surface-container text-ds-primary font-label text-label-md tabular-nums">
+              {{ cartStore.totalItems }} item
+            </span>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm">
+            <button
+              v-if="cartStore.cart.length > 0"
+              type="button"
+              @click="handleClearAll"
+              class="inline-flex items-center gap-1 font-label text-label-md text-ds-on-surface-variant hover:text-ds-error transition-colors"
+            >
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">delete</span>
+              <span>Hapus</span>
+            </button>
+            <DsButton variant="icon" size="sm" aria-label="Tutup" @click="emit('close')">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+            </DsButton>
+          </div>
+        </header>
 
         <!-- Scrollable List -->
-        <div class="overflow-y-auto px-4 py-2 pb-28 space-y-3 min-h-[100px] flex-1">
-          <div v-for="item in cartStore.cart" :key="item.cart_id" class="flex gap-3">
-             <!-- Image -->
-             <div class="w-12 h-12 shrink-0 bg-slate-50 rounded-lg overflow-hidden border border-slate-100">
-                <LazyImage 
-                  v-if="item.image" 
-                  :src="`${STORAGE_BASE_URL}/${item.image}`" 
-                  class="w-full h-full object-cover"
+        <div class="overflow-y-auto overscroll-contain px-page-margin py-gutter-md flex-1">
+          <div
+            v-if="cartStore.cart.length > 0"
+            class="bg-ds-surface-lowest rounded-ds-lg border border-ds-outline-variant divide-y divide-ds-outline-variant overflow-hidden"
+          >
+            <div v-for="item in cartStore.cart" :key="item.cart_id" class="p-gutter-md flex gap-gutter-md items-center">
+              <!-- Image -->
+              <div class="w-14 h-14 shrink-0 bg-ds-surface-low rounded-ds overflow-hidden border border-ds-outline-variant">
+                <LazyImage
+                  v-if="item.image"
+                  :src="item.image"
+                  :alt="item.name"
+                  class="w-full h-full object-cover block"
                 />
-                <div v-else class="w-full h-full flex items-center justify-center text-lg">📦</div>
-             </div>
+                <div v-else class="w-full h-full flex items-center justify-center text-ds-primary/60">
+                  <span class="material-symbols-outlined text-[24px]" aria-hidden="true">ramen_dining</span>
+                </div>
+              </div>
 
-             <!-- Details -->
-             <div class="flex-1 min-w-0 flex flex-col justify-between">
-                <div>
-                  <h4 class="font-bold text-slate-800 text-xs line-clamp-1">{{ item.name }}</h4>
-                  <p class="text-[9px] text-slate-500 line-clamp-1">
-                    <span v-if="item.pcs || item.total_quantity" class="font-bold text-orange-600 mr-1">{{ item.pcs || item.total_quantity }} pcs •</span>
-                    <span>{{ item.type === 'package' ? 'Paket Hemat' : 'Satuan' }}</span>
-                  </p>
+              <!-- Details -->
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <h4 class="font-title text-title-sm text-ds-on-surface line-clamp-1">
+                  {{ item.name }}
+                </h4>
+                <p class="font-body text-body-sm text-ds-on-surface-variant">
+                  <span v-if="item.pcs || item.total_quantity">{{ item.pcs || item.total_quantity }} pcs · </span>
+                  <span>{{ item.type === 'package' ? 'Paket Hemat' : 'Satuan' }}</span>
+                </p>
+
+                <div class="flex items-center justify-between pt-0.5">
+                  <span class="font-label text-label-lg text-ds-primary tabular-nums">
+                    {{ formatCurrency(item.price) }}
+                  </span>
+
+                  <!-- Qty Control -->
+                  <div class="flex items-center gap-gutter-sm">
+                    <button
+                      type="button"
+                      :aria-label="'Kurangi ' + item.name"
+                      @click="cartStore.updateQuantity(item.cart_id, item.quantity - 1)"
+                      class="w-7 h-7 rounded-full bg-ds-surface-container border border-ds-outline-variant inline-flex items-center justify-center text-ds-on-surface hover:bg-ds-surface-high active:scale-90 transition-transform"
+                    >
+                      <span class="material-symbols-outlined text-body-md" aria-hidden="true">remove</span>
+                    </button>
+                    <span class="font-label text-label-md text-ds-on-surface w-4 text-center tabular-nums">
+                      {{ item.quantity }}
+                    </span>
+                    <button
+                      type="button"
+                      :aria-label="'Tambah ' + item.name"
+                      @click="cartStore.updateQuantity(item.cart_id, item.quantity + 1)"
+                      class="w-7 h-7 rounded-full bg-ds-surface-container border border-ds-outline-variant inline-flex items-center justify-center text-ds-primary hover:bg-ds-surface-high active:scale-90 transition-transform"
+                    >
+                      <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+                    </button>
+                  </div>
                 </div>
-                
-                <div class="flex items-center justify-between mt-0.5">
-                   <div class="font-bold text-primary-600 text-xs">{{ formatCurrency(item.price) }}</div>
-                   
-                   <!-- Qty Control -->
-                   <div class="flex items-center gap-2">
-                      <button 
-                        @click="cartStore.updateQuantity(item.cart_id, item.quantity - 1)"
-                        class="w-5 h-5 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-primary-600 hover:border-primary-600 transition-all"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-2.5 h-2.5">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M18 12H6" />
-                        </svg>
-                      </button>
-                      <span class="text-xs font-bold text-slate-800 w-4 text-center">{{ item.quantity }}</span>
-                      <button 
-                        @click="cartStore.updateQuantity(item.cart_id, item.quantity + 1)"
-                        class="w-5 h-5 rounded-full bg-primary-500 text-white flex items-center justify-center hover:bg-primary-600 transition-all shadow-sm"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-2.5 h-2.5">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m6-6H6" />
-                        </svg>
-                      </button>
-                   </div>
-                </div>
-             </div>
+              </div>
+            </div>
           </div>
-          
-          <div v-if="cartStore.cart.length === 0" class="flex flex-col items-center justify-center py-8 text-slate-400">
-            <div class="text-3xl mb-1">🛒</div>
-            <p class="text-xs">Keranjang kosong</p>
+
+          <div v-else class="flex flex-col items-center justify-center py-10 text-ds-on-surface-variant gap-gutter-sm">
+            <span class="material-symbols-outlined text-[36px] text-ds-primary/50" aria-hidden="true">shopping_bag</span>
+            <p class="font-body text-body-sm">Keranjang masih kosong</p>
           </div>
         </div>
+
+        <!-- Sticky Footer -->
+        <footer
+          v-if="cartStore.cart.length > 0"
+          class="shrink-0 bg-ds-surface-lowest border-t border-ds-outline-variant px-page-margin pt-gutter-md flex items-center justify-between gap-gutter-md"
+          style="padding-bottom: max(1rem, env(safe-area-inset-bottom));"
+        >
+          <div class="flex flex-col min-w-0">
+            <span class="font-body text-body-sm text-ds-on-surface-variant">Subtotal</span>
+            <span class="font-title text-headline-md text-ds-on-surface tabular-nums">
+              {{ formatCurrency(cartStore.subtotal) }}
+            </span>
+          </div>
+
+          <DsButton variant="primary" size="md" class="px-gutter-xl py-gutter-md" @click="handleCheckout">
+            <span>Lihat Keranjang</span>
+          </DsButton>
+        </footer>
       </div>
     </Transition>
   </div>
@@ -132,7 +214,7 @@ function handleClearAll() {
 <style scoped>
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s ease;
+  transition: opacity 220ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .fade-enter-from,
@@ -140,9 +222,12 @@ function handleClearAll() {
   opacity: 0;
 }
 
-.slide-up-enter-active,
+.slide-up-enter-active {
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
 .slide-up-leave-active {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 150ms cubic-bezier(0.3, 0, 1, 1);
 }
 
 .slide-up-enter-from,

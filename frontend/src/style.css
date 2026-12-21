@@ -2,6 +2,82 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Dimsum Sarang Design System — Light Mode Tokens (RGB Triplets) */
+  --ds-primary: 167 52 0;
+  --ds-on-primary: 255 255 255;
+  --ds-primary-container: 203 73 20;
+  --ds-on-primary-container: 255 251 255;
+  --ds-secondary: 145 75 49;
+  --ds-on-secondary: 255 255 255;
+  --ds-secondary-container: 253 162 131;
+  --ds-on-secondary-container: 119 54 31;
+  --ds-tertiary: 0 95 157;
+  --ds-on-tertiary: 255 255 255;
+  --ds-tertiary-container: 0 121 197;
+  --ds-on-tertiary-container: 253 252 255;
+  --ds-error: 186 26 26;
+  --ds-on-error: 255 255 255;
+  --ds-error-container: 255 218 214;
+  --ds-on-error-container: 147 0 10;
+  --ds-background: 255 248 246;
+  --ds-on-background: 38 24 20;
+  --ds-surface: 255 248 246;
+  --ds-surface-dim: 238 213 205;
+  --ds-surface-bright: 255 248 246;
+  --ds-surface-lowest: 255 255 255;
+  --ds-surface-low: 255 241 237;
+  --ds-surface-container: 255 233 227;
+  --ds-surface-high: 252 227 219;
+  --ds-surface-highest: 246 221 214;
+  --ds-on-surface: 38 24 20;
+  --ds-surface-variant: 254 219 208;
+  --ds-on-surface-variant: 89 65 57;
+  --ds-outline: 141 113 104;
+  --ds-outline-variant: 225 191 181;
+  --ds-inverse-surface: 60 45 40;
+  --ds-inverse-on-surface: 255 237 232;
+  --ds-inverse-primary: 255 181 156;
+}
+
+.dark {
+  /* Dimsum Sarang Design System — Dark Mode Tokens (RGB Triplets) */
+  --ds-primary: 255 181 156;
+  --ds-on-primary: 92 25 0;
+  --ds-primary-container: 241 100 47;
+  --ds-on-primary-container: 45 8 0;
+  --ds-secondary: 255 181 156;
+  --ds-on-secondary: 87 30 8;
+  --ds-secondary-container: 116 52 28;
+  --ds-on-secondary-container: 249 158 127;
+  --ds-tertiary: 156 202 255;
+  --ds-on-tertiary: 0 50 87;
+  --ds-tertiary-container: 47 149 233;
+  --ds-on-tertiary-container: 0 22 42;
+  --ds-error: 255 180 171;
+  --ds-on-error: 105 0 5;
+  --ds-error-container: 147 0 10;
+  --ds-on-error-container: 255 218 214;
+  --ds-background: 29 16 12;
+  --ds-on-background: 246 221 214;
+  --ds-surface: 29 16 12;
+  --ds-surface-dim: 29 16 12;
+  --ds-surface-bright: 69 54 49;
+  --ds-surface-lowest: 23 11 8;
+  --ds-surface-low: 38 24 20;
+  --ds-surface-container: 42 28 24;
+  --ds-surface-high: 53 39 34;
+  --ds-surface-highest: 65 49 44;
+  --ds-on-surface: 246 221 214;
+  --ds-surface-variant: 89 65 57;
+  --ds-on-surface-variant: 225 191 181;
+  --ds-outline: 168 138 129;
+  --ds-outline-variant: 89 65 57;
+  --ds-inverse-surface: 246 221 214;
+  --ds-inverse-on-surface: 60 45 40;
+  --ds-inverse-primary: 171 54 0;
+}
+
 @layer base {
   body {
     @apply bg-gray-100 text-gray-900 antialiased;
@@ -164,9 +240,9 @@
     }
 
     /* Prevent iOS zoom on input focus */
-    input,
-    select,
-    textarea {
+    input:not(.ds-input),
+    select:not(.ds-input),
+    textarea:not(.ds-input) {
       font-size: 16px !important;
     }
   }
@@ -251,6 +327,48 @@
 
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: 400 !important;
+    font-style: normal;
+    letter-spacing: normal !important;
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1 !important;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+    -webkit-font-feature-settings: 'liga';
+    font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
+
+  .ms-filled {
+    font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-motion,
+  .ds-motion * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

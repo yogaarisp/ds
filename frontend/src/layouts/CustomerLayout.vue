@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import api from '@/api'
+import AuthChoiceSheet from '@/components/customer/AuthChoiceSheet.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -77,33 +78,45 @@ onUnmounted(() => {
 })
 
 const navItems = computed(() => [
-  { 
-    name: 'Home', 
-    path: '/customer/home', 
-    icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z" /><path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625a1.875 1.875 0 01-1.875-1.875v-6.198a2.29 2.29 0 00.091-.086L12 5.43z" /></svg>`
+  {
+    name: 'Beranda',
+    path: '/customer/home',
+    matchPaths: ['/customer/home'],
+    icon: 'home',
   },
-  { 
-    name: 'Menu', 
-    path: '/customer/menu', 
-    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M12 10c4.97 0 9-1.79 9-4s-4.03-4-9-4-9 1.79-9 4 4.03 4 9 4z"/><path d="M3 6v10c0 2.21 4.03 4 9 4s9-1.79 9-4V6"/><path d="M3 11c0 2.21 4.03 4 9 4s9-1.79 9-4"/><path d="M12 2v8"/><path d="M18.5 4.5l-13 3"/><path d="M18.5 7.5l-13-3"/></svg>` 
+  {
+    name: 'Menu',
+    path: '/customer/menu',
+    matchPaths: ['/customer/menu'],
+    icon: 'restaurant_menu',
   },
-  { 
-    name: 'Pesanan', 
-    path: '/customer/order', 
-    icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path fill-rule="evenodd" d="M7.5 6v.75H5.513c-.96 0-1.764.724-1.865 1.679l-1.263 12A1.875 1.875 0 004.25 22.5h15.5a1.875 1.875 0 001.865-2.071l-1.263-12a1.875 1.875 0 00-1.865-1.679H16.5V6a4.5 4.5 0 10-9 0zM12 3a3 3 0 00-3 3v.75h6V6a3 3 0 00-3-3zm-3 8.25a3 3 0 106 0v-.75a.75.75 0 011.5 0v.75a4.5 4.5 0 11-9 0v-.75a.75.75 0 011.5 0v.75z" clip-rule="evenodd" /></svg>` 
+  {
+    name: 'Pesanan',
+    path: '/customer/order',
+    matchPaths: ['/customer/order'],
+    icon: 'shopping_bag',
   },
-  { 
-    name: authStore.isAuthenticated ? (authStore.user?.name?.split(' ')[0] || 'Profil') : 'Login', 
-    path: authStore.isAuthenticated ? '/customer/profil' : '/login', 
-    icon: authStore.isAuthenticated 
-      ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path fill-rule="evenodd" d="M7.5 6a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM3.751 20.105a8.25 8.25 0 0116.498 0 .75.75 0 01-.437.695A18.683 18.683 0 0112 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 01-.437-.695z" clip-rule="evenodd" /></svg>`
-      : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>`
-  }
+  {
+    name: 'Akun',
+    path: authStore.isAuthenticated ? '/customer/profil' : '/login',
+    matchPaths: ['/customer/profil', '/customer/profile', '/customer/addresses', '/customer/settings', '/customer/language-settings'],
+    icon: 'person',
+  },
 ])
 
+const hideBottomNav = computed(() => {
+  if (route.path.startsWith('/customer/table')) return true
+  return route.path.startsWith('/customer/cart') && cartStore.cart.length > 0
+})
 
-function isActive(path) {
-  return route.path.startsWith(path)
+const logoError = ref(false)
+
+function isActive(item) {
+  return (item.matchPaths || [item.path]).some((p) => route.path.startsWith(p))
+}
+
+function showHomeLogo(item) {
+  return item.path === '/customer/home' && settingsStore.storeLogo && !logoError.value && isActive(item)
 }
 
 function handleNavClick(item) {
@@ -117,8 +130,8 @@ function handleNavClick(item) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 dark:bg-slate-900 pb-[80px]">
-    
+  <div class="min-h-screen bg-ds-surface text-ds-on-surface font-body antialiased pb-28 transition-colors">
+
     <!-- Page Content -->
     <router-view v-slot="{ Component }">
       <transition name="fade" mode="out-in">
@@ -128,52 +141,59 @@ function handleNavClick(item) {
       </transition>
     </router-view>
 
-    <!-- Bottom Navigation Bar -->
-    <div class="fixed bottom-0 left-0 right-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl border-t border-slate-200/50 dark:border-slate-700/50 pb-safe pt-1 px-6 rounded-t-2xl shadow-[0_-4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.2)] z-50">
-      <div class="flex justify-between items-center max-w-md mx-auto">
-        <div 
-          v-for="item in navItems" 
-          :key="item.name"
-          @click="handleNavClick(item)"
-          class="flex flex-col items-center gap-0.5 py-1 px-2 transition-all duration-300 group cursor-pointer"
-          :class="isActive(item.path) ? 'text-orange-500' : 'text-slate-400 dark:text-slate-500'"
-        >
-          <div 
-            class="relative flex items-center justify-center transition-all duration-300"
-            :class="(item.name === 'Home' && settingsStore.storeLogo && isActive(item.path)) ? 'h-9 w-9' : 'h-6 w-6'"
-          >
-            <!-- Dynamic Logo for Home (Only when active) -->
-            <template v-if="item.name === 'Home' && settingsStore.storeLogo && isActive(item.path)">
-              <img :src="settingsStore.storeLogo" class="w-full h-full object-contain transition-transform duration-300 group-active:scale-90" alt="Home" />
-            </template>
-            <!-- Default SVG Icon -->
-            <template v-else>
-              <div v-html="item.icon" class="w-full h-full transition-transform duration-300 group-active:scale-90"></div>
-            </template>
-          </div>
-          <span 
-            v-if="!(item.name === 'Home' && settingsStore.storeLogo && isActive(item.path))"
-            class="text-[9px] font-medium tracking-wide" 
-            :class="isActive(item.path) ? 'font-bold' : ''"
-          >
-            {{ item.name }}
-          </span>
-        </div>
-      </div>
+    <!-- Bottom Navigation Bar (iOS-style Floating Capsule Dock) -->
+    <div
+      v-if="!hideBottomNav"
+      class="fixed inset-x-0 z-40 max-w-md mx-auto px-page-margin pointer-events-none"
+      style="bottom: max(1rem, env(safe-area-inset-bottom));"
+    >
+      <nav
+        aria-label="Navigasi Utama"
+        class="pointer-events-auto bg-ds-surface-lowest border border-ds-outline-variant rounded-full p-1.5 shadow-[0_8px_24px_rgba(38,24,20,0.08)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4)]"
+      >
+        <ul class="grid grid-cols-4 items-center gap-1">
+          <li v-for="item in navItems" :key="item.name">
+            <button
+              type="button"
+              @click="handleNavClick(item)"
+              :aria-current="isActive(item) ? 'page' : undefined"
+              :aria-label="item.name"
+              class="w-full min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full transition-colors duration-state-change ease-state-change active:scale-95"
+              :class="isActive(item)
+                ? 'bg-ds-surface-container text-ds-primary'
+                : 'text-ds-on-surface-variant hover:text-ds-primary hover:bg-ds-surface-low'"
+            >
+              <!-- Dynamic Store Logo for Home when active -->
+              <template v-if="showHomeLogo(item)">
+                <img
+                  :src="settingsStore.storeLogo"
+                  @error="logoError = true"
+                  class="h-9 w-9 object-contain"
+                  alt="Beranda"
+                />
+              </template>
+              <!-- Default Material Symbol Icon + Label -->
+              <template v-else>
+                <span
+                  class="material-symbols-outlined text-headline-md"
+                  :class="isActive(item) ? 'ms-filled' : ''"
+                  aria-hidden="true"
+                >{{ item.icon }}</span>
+                <span class="font-label text-label-sm leading-tight">{{ item.name }}</span>
+              </template>
+            </button>
+          </li>
+        </ul>
+      </nav>
     </div>
+
+    <!-- Warm iOS Bottom Sheet for Guest Auth Choice -->
+    <AuthChoiceSheet />
 
   </div>
 </template>
 
 <style scoped>
-.font-outfit {
-  font-family: 'Outfit', sans-serif;
-}
-
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 20px);
-}
-
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease;
