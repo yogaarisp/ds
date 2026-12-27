@@ -21,6 +21,8 @@ const form = ref({
   province: '',
   postal_code: '',
   notes: '',
+  latitude: '',
+  longitude: '',
   is_default: false
 })
 
@@ -59,9 +61,33 @@ function openAddModal() {
     province: '',
     postal_code: '',
     notes: '',
+    latitude: '',
+    longitude: '',
     is_default: addresses.value.length === 0 // Set as default if first address
   }
   showAddModal.value = true
+}
+
+const gettingLocation = ref(false)
+
+function useCurrentLocation() {
+  if (!navigator.geolocation) {
+    Swal.fire('Tidak Didukung', 'Browser Anda tidak mendukung GPS', 'warning')
+    return
+  }
+  gettingLocation.value = true
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      form.value.latitude = Number(pos.coords.latitude.toFixed(6))
+      form.value.longitude = Number(pos.coords.longitude.toFixed(6))
+      gettingLocation.value = false
+    },
+    (err) => {
+      gettingLocation.value = false
+      Swal.fire('Gagal Ambil Lokasi', 'Pastikan izin lokasi/GPS diaktifkan di browser.', 'error')
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  )
 }
 
 function openEditModal(address) {
@@ -195,6 +221,7 @@ function getLabelIcon(label) {
               <p class="text-xs text-slate-400 dark:text-slate-500 mb-2">{{ address.phone }}</p>
               <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{{ address.full_address || address.address }}</p>
               <p v-if="address.notes" class="text-xs text-slate-400 dark:text-slate-500 mt-1 italic">{{ address.notes }}</p>
+              <p v-if="address.latitude && address.longitude" class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium">📍 Koordinat GPS tersimpan</p>
             </div>
           </div>
 
@@ -308,6 +335,40 @@ function getLabelIcon(label) {
                 class="w-full px-4 py-3 border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-all resize-none"
                 placeholder="Jalan, nomor rumah, RT/RW, dll"
               ></textarea>
+            </div>
+
+            <!-- GPS Coordinates for Ongkir -->
+            <div class="p-3 rounded-xl bg-orange-50/70 dark:bg-slate-700/60 border border-orange-200/70 dark:border-slate-600 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Titik Koordinat Ongkir</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Dipakai untuk hitung jarak & ongkos kirim</p>
+                </div>
+                <button
+                  type="button"
+                  @click="useCurrentLocation"
+                  :disabled="gettingLocation"
+                  class="px-3 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition-all disabled:opacity-60 shrink-0"
+                >
+                  {{ gettingLocation ? 'Mencari...' : '📍 Lokasi Saya' }}
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input
+                  v-model="form.latitude"
+                  type="number"
+                  step="any"
+                  class="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 rounded-lg outline-none"
+                  placeholder="Latitude (contoh: -6.9932)"
+                >
+                <input
+                  v-model="form.longitude"
+                  type="number"
+                  step="any"
+                  class="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 rounded-lg outline-none"
+                  placeholder="Longitude (contoh: 110.4203)"
+                >
+              </div>
             </div>
 
             <!-- Location Details -->

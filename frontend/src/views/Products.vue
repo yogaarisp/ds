@@ -342,21 +342,29 @@ function formatPrice(price) {
 
     <!-- Modal -->
     <Teleport to="body">
-      <div v-if="showModal" class="fixed inset-0 z-[9999] md:z-50 flex items-center justify-center md:bg-black/60 md:p-3 md:backdrop-blur-sm overflow-hidden h-[100dvh] overscroll-none">
-        <div class="bg-white w-full h-full md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none">
+      <div v-if="showModal" @click.self="closeModal" class="ios-sheet-backdrop fixed inset-0 z-[9999] md:z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-[2px] overflow-hidden h-[100dvh] overscroll-none">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
+
           <!-- Header -->
-          <div class="px-5 py-4 flex items-center gap-3 shrink-0 border-b border-slate-100/50">
-            <button 
-              @click="closeModal" 
-              class="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400 hover:text-slate-600 transition-all active:scale-90"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <h2 class="text-lg font-medium text-slate-800 tracking-tight">
+          <div class="px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-slate-100/70">
+            <div class="w-8"></div>
+            <h2 class="text-base font-semibold text-slate-800 tracking-tight text-center">
               {{ editingProduct ? 'Edit Menu' : 'Menu Baru' }}
             </h2>
+            <button 
+              type="button"
+              @click="closeModal" 
+              class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200/80 hover:text-slate-700 transition-all active:scale-90"
+              aria-label="Tutup"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
 
           <!-- Form Content -->
@@ -423,9 +431,7 @@ function formatPrice(price) {
             <!-- Compact Photo Section -->
             <div class="flex items-center justify-between p-3 bg-slate-50/50 rounded-xl border border-slate-100 mb-2">
               <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-sm shadow-sm ring-1 ring-slate-200/50">
-                  {{ form.is_active ? '✅' : '❌' }}
-                </div>
+                <div class="w-2.5 h-2.5 rounded-full ml-1 transition-colors" :class="form.is_active ? 'bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.15)]' : 'bg-slate-300'"></div>
                 <div>
                   <p class="text-[11px] font-bold text-slate-700 leading-none">Status Menu</p>
                   <p class="text-[9px] text-slate-400 font-medium mt-1">{{ form.is_active ? 'Menu Aktif & Muncul' : 'Menu Nonaktif / Sembunyi' }}</p>
@@ -437,48 +443,32 @@ function formatPrice(price) {
               </label>
             </div>
 
-            <!-- Compact Photo Section -->
-            <div class="flex items-center gap-3 p-3 bg-slate-50/50 rounded-xl border border-dashed border-slate-200/60">
-              <div class="w-14 h-14 rounded-lg overflow-hidden bg-white shadow-sm flex-shrink-0 border border-slate-100 flex items-center justify-center text-slate-300">
+            <!-- Custom iOS Photo Dropzone -->
+            <label class="flex items-center gap-3.5 p-3 bg-slate-50/70 hover:bg-slate-100/70 rounded-2xl border border-dashed border-slate-200 cursor-pointer transition-all active:scale-[0.98]">
+              <input type="file" @change="handleFileUpload" accept="image/*" class="hidden" />
+              <div class="w-14 h-14 rounded-xl overflow-hidden bg-white shadow-sm flex-shrink-0 border border-slate-100 flex items-center justify-center text-slate-400">
                 <img v-if="imagePreview" :src="imagePreview" class="w-full h-full object-cover" />
-                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
               </div>
-              <div class="flex-1">
-                <label class="block">
-                  <span class="sr-only">Choose profile photo</span>
-                  <input 
-                    type="file" 
-                    @change="handleFileUpload" 
-                    accept="image/*" 
-                    class="block w-full text-xs text-slate-500
-                      file:mr-3 file:py-1.5 file:px-3
-                      file:rounded-full file:border-0
-                      file:text-[10px] file:font-semibold
-                      file:bg-primary-50 file:text-primary-700
-                      hover:file:bg-primary-100
-                      cursor-pointer"
-                  />
-                </label>
-                <p class="text-[10px] text-slate-400 mt-1 font-medium ml-1">Klik tombol di atas untuk foto</p>
+              <div class="flex-1 min-w-0">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 text-[#A73400] text-[11px] font-semibold">
+                  {{ imagePreview ? 'Ganti Foto Menu' : 'Upload Foto Menu' }}
+                </span>
+                <p class="text-[11px] text-slate-400 mt-1.5 font-medium truncate">
+                  Ketuk di sini untuk pilih dari galeri / kamera
+                </p>
               </div>
-            </div>
+            </label>
           </div>
 
-          <div class="p-4 bg-white md:rounded-b-[2.5rem] border-t border-slate-50">
-            <form @submit.prevent="saveProduct" class="flex gap-3">
-              <button 
-                type="button" 
-                @click="closeModal" 
-                class="flex-1 py-2.5 px-3 rounded-xl bg-slate-50 text-slate-600 font-medium text-xs hover:bg-slate-100 hover:text-slate-700 transition-all duration-200 active:scale-[0.98] border border-slate-200/50"
-              >
-                Batal
-              </button>
+          <div class="px-5 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4 bg-white md:rounded-b-[2.5rem] border-t border-slate-100/70">
+            <form @submit.prevent="saveProduct">
               <button 
                 type="submit" 
-                class="flex-1 py-2.5 px-3 rounded-xl bg-primary-500 text-white font-medium text-xs shadow-lg shadow-primary-500/20 hover:bg-primary-600 hover:shadow-primary-500/30 transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2"
+                class="w-full py-3 px-4 rounded-full bg-primary-500 text-white font-semibold text-sm shadow-lg shadow-primary-500/25 hover:bg-primary-600 hover:shadow-primary-500/35 transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2"
               >
-                <span>{{ editingProduct ? 'Update' : 'Simpan' }}</span>
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <span>{{ editingProduct ? 'Update Menu' : 'Simpan Menu' }}</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
                 </svg>
               </button>
@@ -489,8 +479,12 @@ function formatPrice(price) {
     </Teleport>
 
     <Teleport to="body">
-      <div v-if="showStockModal" class="fixed inset-0 z-[9999] md:z-50 flex items-center justify-center md:bg-black/60 md:p-3 md:backdrop-blur-sm overflow-hidden h-[100dvh] overscroll-none">
-        <div class="bg-white w-full h-full md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none animate-fade-in-up">
+      <div v-if="showStockModal" class="ios-sheet-backdrop fixed inset-0 z-[9999] md:z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-[2px] overflow-hidden h-[100dvh] overscroll-none">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
            <!-- Header -->
            <div class="px-5 py-4 flex items-center gap-3 shrink-0 border-b border-slate-100/50">
              <button 

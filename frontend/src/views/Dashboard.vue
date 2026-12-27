@@ -1,7 +1,19 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { reportApi, transactionApi, inventoryApi } from '../api'
+import { useSettingsStore } from '../stores/settings'
 import Skeleton from '../components/Skeleton.vue'
+
+const settingsStore = useSettingsStore()
+
+const formattedToday = computed(() => {
+  return new Date().toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+})
 
 const loading = ref(true)
 const todaySummary = ref({ total_transactions: 0, total_revenue: 0 })
@@ -157,10 +169,27 @@ function isOverdue(dateStr) {
 
 <template>
   <div class="pt-2 pb-4 px-3 lg:p-4 bg-gray-50/50 min-h-screen pb-20 lg:pb-6">
-    <!-- Header -->
-    <div class="mb-3 lg:mb-6">
-      <h1 class="text-2xl font-semibold text-gray-900">{{ getGreeting() }}! 👋</h1>
-      <p class="text-gray-500 text-sm mt-0.5">Berikut ringkasan toko hari ini</p>
+    <!-- Fresh Warm Hero Header -->
+    <div class="mb-4 lg:mb-6 rounded-2xl bg-gradient-to-br from-[#A73400] via-[#C84B10] to-[#E06A2B] text-white p-4 sm:p-5 shadow-lg shadow-orange-900/15 relative overflow-hidden">
+      <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+      <div class="absolute -left-6 -bottom-10 w-24 h-24 rounded-full bg-amber-300/15 blur-lg pointer-events-none"></div>
+
+      <div class="relative flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-medium text-white/95 mb-2">
+            {{ formattedToday }}
+          </span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">{{ getGreeting() }}! 👋</h1>
+          <p class="text-white/85 text-xs sm:text-sm mt-0.5">Berikut ringkasan toko hari ini</p>
+        </div>
+
+        <router-link
+          to="/pos"
+          class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#A73400] font-bold text-xs shadow-sm hover:bg-orange-50 active:scale-95 transition-all"
+        >
+          <span>+ Kasir</span>
+        </router-link>
+      </div>
     </div>
 
     <!-- Skeleton Loading State -->

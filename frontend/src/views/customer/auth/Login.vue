@@ -49,7 +49,7 @@ async function handleLogin() {
   <div class="min-h-screen min-h-[100dvh] w-full bg-gradient-to-br from-orange-50 via-[#FFF8F3] to-white flex flex-col relative overflow-x-hidden overflow-y-auto">
     
     <!-- Background Accents -->
-    <div class="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-orange-200/20 rounded-full blur-[100px] pointer-events-none"></div>
+    <div class="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-orange-200/20 rounded-full blur-[100px] pointer-events-none ios-ambient-orb"></div>
     <div class="absolute bottom-[-10%] left-[-10%] w-[400px] h-[400px] bg-orange-300/10 rounded-full blur-[80px] pointer-events-none"></div>
 
     <!-- Quick Access Top Link -->
@@ -217,30 +217,66 @@ async function handleLogin() {
 @keyframes fade-in-down {
   from {
     opacity: 0;
-    transform: translateY(-20px);
+    transform: translateY(-14px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes fade-in-up {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(18px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ios-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-12px, 14px, 0) scale(1.04);
   }
 }
 
 .animate-fade-in-down {
-  animation: fade-in-down 0.8s ease-out forwards;
+  animation: fade-in-down 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
 }
 
 .animate-fade-in-up {
-  animation: fade-in-up 0.8s ease-out forwards;
+  animation: fade-in-up 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+.ios-ambient-orb {
+  animation: ios-float 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Tactile iOS input & button feel */
+:deep(input),
+input {
+  transition: border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.22s ease,
+              transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button[type="submit"] {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.2s ease,
+              opacity 0.2s ease;
+}
+
+button[type="submit"]:active:not(:disabled) {
+  transform: scale(0.97);
 }
 </style>

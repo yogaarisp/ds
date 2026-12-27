@@ -571,17 +571,20 @@ function hasOverrideDiscount(combination) {
 
 
     <!-- Package Modal -->
-    <div v-if="showPackageModal" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
-      <div class="bg-white rounded-3xl w-full md:max-w-sm shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
-        <!-- Header -->
-        <div class="px-6 py-4 flex justify-between items-center bg-slate-50/50 border-b border-slate-100/50">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 bg-white rounded-xl shadow-sm flex items-center justify-center text-sm">📁</div>
-            <h2 class="text-lg font-medium text-slate-800 tracking-tight">
-              {{ editingPackage ? 'Edit Paket' : 'Paket Baru' }}
-            </h2>
+    <Teleport to="body">
+    <div v-if="showPackageModal" @click.self="showPackageModal = false" class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center z-[9999] p-0 sm:p-4 backdrop-blur-sm">
+ <div class="max-h-[92dvh] ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full md:max-w-sm shadow-2xl overflow-hidden flex flex-col ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
           </div>
-          <button @click="showPackageModal = false" class="w-8 h-8 flex items-center justify-center rounded-xl bg-white text-slate-400 hover:text-red-500 shadow-sm transition-all active:scale-90">
+        <!-- Header -->
+        <div class="px-5 py-3.5 flex justify-between items-center border-b border-slate-100/70 shrink-0">
+          <div class="w-8"></div>
+          <h2 class="text-base font-semibold text-slate-800 tracking-tight text-center">
+            {{ editingPackage ? 'Edit Paket' : 'Paket Baru' }}
+          </h2>
+          <button type="button" @click="showPackageModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-all active:scale-90" aria-label="Tutup">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -625,7 +628,7 @@ function hasOverrideDiscount(combination) {
           <div class="flex items-center justify-between p-3 bg-slate-50/50 rounded-xl border border-slate-100 mb-2">
             <div class="flex items-center gap-2">
               <div class="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-sm shadow-sm ring-1 ring-slate-200/50">
-                {{ packageForm.is_active ? '✅' : '❌' }}
+                
               </div>
               <div>
                 <p class="text-[11px] font-bold text-slate-700 leading-none">Status Paket</p>
@@ -638,31 +641,27 @@ function hasOverrideDiscount(combination) {
             </label>
           </div>
 
-          <div class="flex items-center gap-4 p-3 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-            <div class="w-14 h-14 rounded-xl overflow-hidden bg-white shadow-sm flex-shrink-0 border border-slate-100 flex items-center justify-center text-slate-300">
+          <label class="flex items-center gap-3.5 p-3 bg-slate-50/70 hover:bg-slate-100/70 rounded-2xl border border-dashed border-slate-200 cursor-pointer transition-all active:scale-[0.98]">
+            <input type="file" @change="handleFileUpload" accept="image/*" class="hidden" />
+            <div class="w-14 h-14 rounded-xl overflow-hidden bg-white shadow-sm flex-shrink-0 border border-slate-100 flex items-center justify-center text-slate-400">
               <img v-if="imagePreview" :src="imagePreview" class="w-full h-full object-cover" />
-              <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-7 h-7 opacity-30"><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/><path d="m9 13 3 3 8-8"/><path d="M16 3h5v5"/></svg>
+              <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-6 h-6"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
             </div>
-            <div class="flex-1 space-y-1">
-              <input type="file" @change="handleFileUpload" accept="image/*" class="block w-full text-[9px] text-slate-500 file:mr-3 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[9px] file:font-medium file:bg-primary-50 file:text-primary-700 cursor-pointer"/>
-              <p class="text-[9px] text-slate-400 font-medium uppercase tracking-widest pl-1">Gambar Paket</p>
+            <div class="flex-1 min-w-0">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-orange-50 text-[#A73400] text-[11px] font-semibold">
+                {{ imagePreview ? 'Ganti Gambar Paket' : 'Upload Gambar Paket' }}
+              </span>
+              <p class="text-[11px] text-slate-400 mt-1 font-medium truncate">Ketuk untuk pilih foto</p>
             </div>
-          </div>
+          </label>
         </div>
 
         <!-- Action Footer -->
-        <div class="p-5 pt-0 bg-white">
-          <form @submit.prevent="savePackage" class="flex gap-3">
-            <button 
-              type="button" 
-              @click="showPackageModal = false" 
-              class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 text-slate-600 font-medium text-[10px] uppercase tracking-wider hover:bg-slate-200 transition-all"
-            >
-              Batal
-            </button>
+        <div class="p-4 bg-white border-t border-slate-100/70 shrink-0">
+          <form @submit.prevent="savePackage" class="w-full">
             <button 
               type="submit" 
-              class="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 text-white font-medium text-[10px] uppercase tracking-wider shadow-lg shadow-slate-900/10 hover:bg-slate-800 transition-all flex items-center justify-center gap-2"
+              class="w-full py-3 px-4 rounded-full bg-primary-500 text-white font-semibold text-sm shadow-lg shadow-primary-500/25 hover:bg-primary-600 transition-all flex items-center justify-center gap-2"
             >
               <span>{{ editingPackage ? 'Update' : 'Simpan' }}</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-3 h-3"><path d="M5 13l4 4L19 7"/></svg>
@@ -671,19 +670,23 @@ function hasOverrideDiscount(combination) {
         </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- Combination Modal (Mix/Kombinasi) -->
-    <div v-if="showCombinationModal" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
-      <div class="bg-white rounded-3xl w-full md:max-w-sm md:max-h-[90vh] shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
-        <!-- Header -->
-        <div class="px-6 py-4 flex justify-between items-center bg-slate-50/50 border-b border-slate-100/50 shrink-0">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 bg-white rounded-xl shadow-sm flex items-center justify-center text-sm">🧪</div>
-            <h2 class="text-lg font-medium text-slate-800 tracking-tight">
-               {{ editingCombination ? 'Edit Mix' : 'Mix Baru' }}
-            </h2>
+    <Teleport to="body">
+    <div v-if="showCombinationModal" @click.self="showCombinationModal = false" class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center z-[9999] p-0 sm:p-4 backdrop-blur-sm">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full max-h-[92dvh] md:max-w-sm md:max-h-[90vh] shadow-2xl overflow-hidden flex flex-col ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
           </div>
-          <button @click="showCombinationModal = false" class="w-8 h-8 flex items-center justify-center rounded-xl bg-white text-slate-400 hover:text-red-500 shadow-sm transition-all active:scale-90">
+        <!-- Header -->
+        <div class="px-5 py-3.5 flex justify-between items-center border-b border-slate-100/70 shrink-0">
+          <div class="w-8"></div>
+          <h2 class="text-base font-semibold text-slate-800 tracking-tight text-center">
+            {{ editingCombination ? 'Edit Mix' : 'Mix Baru' }}
+          </h2>
+          <button type="button" @click="showCombinationModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-all active:scale-90" aria-label="Tutup">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -706,15 +709,19 @@ function hasOverrideDiscount(combination) {
             </div>
 
             <!-- Compact Photo Upload -->
-            <div class="flex items-center gap-4 p-3 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-              <div class="w-10 h-10 rounded-xl overflow-hidden bg-white shadow-sm flex-shrink-0 border border-slate-100 flex items-center justify-center">
+            <label class="flex items-center gap-3 p-3 bg-slate-50/70 hover:bg-slate-100/70 rounded-2xl border border-dashed border-slate-200 cursor-pointer transition-all active:scale-[0.98]">
+              <input type="file" @change="handleCombinationFileUpload" accept="image/*" class="hidden" />
+              <div class="w-11 h-11 rounded-xl overflow-hidden bg-white shadow-sm flex-shrink-0 border border-slate-100 flex items-center justify-center text-slate-400">
                 <img v-if="combinationImagePreview" :src="combinationImagePreview" class="w-full h-full object-cover" />
-                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5 text-slate-300 opacity-50"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-5 h-5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </div>
-              <div class="flex-1">
-                <input type="file" @change="handleCombinationFileUpload" accept="image/*" class="block w-full text-[9px] text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[9px] file:font-medium file:bg-primary-50 file:text-primary-700 cursor-pointer"/>
+              <div class="flex-1 min-w-0">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-orange-50 text-[#A73400] text-[11px] font-semibold">
+                  {{ combinationImagePreview ? 'Ganti Foto Kombinasi' : 'Upload Foto Kombinasi' }}
+                </span>
+                <p class="text-[10px] text-slate-400 mt-1 font-medium truncate">Ketuk untuk pilih foto</p>
               </div>
-            </div>
+            </label>
 
             <!-- Products List -->
             <div class="space-y-3">
@@ -759,18 +766,11 @@ function hasOverrideDiscount(combination) {
         </div>
 
         <!-- Action Footer -->
-        <div class="p-5 pt-0 bg-white shrink-0">
-          <form @submit.prevent="saveCombination" class="flex gap-3">
-            <button 
-              type="button" 
-              @click="showCombinationModal = false" 
-              class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 text-slate-600 font-medium text-[10px] uppercase tracking-wider hover:bg-slate-200 transition-all"
-            >
-              Batal
-            </button>
+        <div class="p-4 bg-white border-t border-slate-100/70 shrink-0">
+          <form @submit.prevent="saveCombination" class="w-full">
             <button 
               type="submit" 
-              class="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 text-white font-medium text-[10px] uppercase tracking-wider shadow-lg shadow-slate-900/10 hover:bg-slate-800 transition-all flex items-center justify-center gap-2"
+              class="w-full py-3 px-4 rounded-full bg-primary-500 text-white font-semibold text-sm shadow-lg shadow-primary-500/25 hover:bg-primary-600 transition-all flex items-center justify-center gap-2"
             >
               <span>{{ editingCombination ? 'Update' : 'Simpan' }}</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-3 h-3"><path d="M5 13l4 4L19 7"/></svg>
@@ -779,10 +779,16 @@ function hasOverrideDiscount(combination) {
         </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- Price Settings Modal -->
-    <div v-if="showPriceSettingsModal" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 md:p-4 backdrop-blur-sm">
-      <div class="bg-white md:rounded-[2.5rem] w-full h-full md:h-auto md:max-w-sm shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
+    <Teleport to="body">
+    <div v-if="showPriceSettingsModal" @click.self="showPriceSettingsModal = false" class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center z-[9999] md:p-0 sm:p-4 backdrop-blur-sm">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white md:rounded-[2.5rem] w-full h-auto max-h-[92dvh] md:h-auto md:max-w-sm shadow-2xl overflow-hidden flex flex-col ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <!-- Header -->
         <div class="px-6 pt-8 md:pt-6 pb-2 flex justify-between items-center bg-slate-50/50 border-b border-slate-100/50">
           <div class="flex items-center gap-2">
@@ -823,18 +829,11 @@ function hasOverrideDiscount(combination) {
         </div>
 
         <!-- Action Footer -->
-        <div class="p-6 pt-2 bg-white">
-          <form @submit.prevent="savePriceSettings" class="flex gap-3">
-            <button 
-              type="button" 
-              @click="showPriceSettingsModal = false" 
-              class="flex-1 py-3 px-4 rounded-2xl bg-slate-100 text-slate-600 font-medium text-[11px] uppercase tracking-wider hover:bg-slate-200 transition-all active:scale-95"
-            >
-              Batal
-            </button>
+        <div class="p-4 bg-white border-t border-slate-100/70 shrink-0">
+          <form @submit.prevent="savePriceSettings" class="w-full">
             <button 
               type="submit" 
-              class="flex-1 py-3 px-4 rounded-2xl bg-slate-900 text-white font-medium text-[11px] uppercase tracking-wider shadow-lg shadow-slate-900/10 hover:bg-slate-800 transition-all active:scale-95 flex items-center justify-center gap-2"
+              class="w-full py-3 px-4 rounded-full bg-primary-500 text-white font-semibold text-sm shadow-lg shadow-primary-500/25 hover:bg-primary-600 transition-all active:scale-95 flex items-center justify-center gap-2"
             >
               <span>Simpan</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-3.5 h-3.5"><path d="M5 13l4 4L19 7"/></svg>
@@ -843,9 +842,16 @@ function hasOverrideDiscount(combination) {
         </div>
       </div>
     </div>
+    </Teleport>
+
     <!-- Combination Price Override Modal -->
-    <div v-if="showCombinationPriceModal" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 md:p-4 backdrop-blur-sm">
-      <div class="bg-white md:rounded-[2.5rem] w-full h-full md:h-auto md:max-w-sm shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
+    <Teleport to="body">
+    <div v-if="showCombinationPriceModal" @click.self="showCombinationPriceModal = false" class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center z-[9999] md:p-0 sm:p-4 backdrop-blur-sm">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white md:rounded-[2.5rem] w-full h-auto max-h-[92dvh] md:h-auto md:max-w-sm shadow-2xl overflow-hidden flex flex-col ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <!-- Header -->
         <div class="px-6 pt-8 md:pt-6 pb-2 flex justify-between items-center bg-slate-50/50 border-b border-slate-100/50">
           <div class="flex items-center gap-2">
@@ -903,18 +909,11 @@ function hasOverrideDiscount(combination) {
         </div>
 
         <!-- Action Footer -->
-        <div class="p-6 pt-2 bg-white">
-          <form @submit.prevent="saveCombinationPriceSettings" class="flex gap-3">
-            <button 
-              type="button" 
-              @click="showCombinationPriceModal = false" 
-              class="flex-1 py-3 px-4 rounded-2xl bg-slate-100 text-slate-600 font-medium text-[11px] uppercase tracking-wider hover:bg-slate-200 transition-all active:scale-95"
-            >
-              Batal
-            </button>
+        <div class="p-4 bg-white border-t border-slate-100/70 shrink-0">
+          <form @submit.prevent="saveCombinationPriceSettings" class="w-full">
             <button 
               type="submit" 
-              class="flex-1 py-3 px-4 rounded-2xl bg-amber-500 text-white font-medium text-[11px] uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:bg-amber-600 transition-all active:scale-95 flex items-center justify-center gap-2"
+              class="w-full py-3 px-4 rounded-full bg-primary-500 text-white font-semibold text-sm shadow-lg shadow-primary-500/25 hover:bg-primary-600 transition-all active:scale-95 flex items-center justify-center gap-2"
             >
               <span>Simpan Override</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="w-3.5 h-3.5"><path d="M5 13l4 4L19 7"/></svg>
@@ -923,5 +922,6 @@ function hasOverrideDiscount(combination) {
         </div>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>

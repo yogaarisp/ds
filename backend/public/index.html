@@ -10,7 +10,7 @@
   <title>Dimsum Sarang POS</title>
   
   <!-- PWA & Mobile Meta Tags -->
-  <meta name="theme-color" content="#ea580c" />
+  <meta name="theme-color" content="#A73400" />
   <meta name="description" content="Sistem Kasir & Pemesanan Dimsum Sarang" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,15 +20,139 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Source+Code+Pro:wght@500;600&display=swap"
     rel="stylesheet">
-  <script type="module" crossorigin src="/assets/index-D8GtpIPG.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/vendor-BwwF53KS.js">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
+    rel="stylesheet">
+  <style>
+    #ds-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 38%, rgba(167, 52, 0, 0.08), transparent 62%), #FAF7F2;
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                  filter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform, filter;
+      -webkit-font-smoothing: antialiased;
+    }
+    html.dark #ds-splash {
+      background: radial-gradient(circle at 50% 38%, rgba(167, 52, 0, 0.18), transparent 62%), #111111;
+    }
+    #ds-splash.is-leaving {
+      opacity: 0;
+      transform: scale(1.05);
+      filter: blur(6px);
+      pointer-events: none;
+    }
+    .ds-splash-icon {
+      width: 84px;
+      height: 84px;
+      border-radius: 24px;
+      background: #FFFFFF;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 20px 44px -12px rgba(167, 52, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.06);
+      animation: dsPopIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both,
+                 dsBreathe 2.4s ease-in-out 0.55s infinite;
+    }
+    html.dark .ds-splash-icon {
+      background: #1C1917;
+      box-shadow: 0 20px 44px -12px rgba(167, 52, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .ds-splash-icon img {
+      width: 100%;
+      height: 100%;
+      -o-object-fit: contain;
+         object-fit: contain;
+      border-radius: 16px;
+    }
+    .ds-splash-title {
+      margin-top: 18px;
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: 26px;
+      letter-spacing: -0.01em;
+      color: #1F1A17;
+      animation: dsFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+    }
+    html.dark .ds-splash-title {
+      color: #FAF7F2;
+    }
+    .ds-splash-bar {
+      margin-top: 16px;
+      width: 108px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(167, 52, 0, 0.14);
+      overflow: hidden;
+      animation: dsFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+    }
+    .ds-splash-bar > i {
+      display: block;
+      width: 42%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #A73400, #D9531E);
+      animation: dsGlide 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    @keyframes dsPopIn {
+      from { opacity: 0; transform: scale(0.84) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes dsBreathe {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    @keyframes dsFadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes dsGlide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+  </style>
+  <script type="module" crossorigin src="/assets/index-CYH9JpEn.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/vendor-DCVgVfWu.js">
   <link rel="modulepreload" crossorigin href="/assets/utils-CKu48sW9.js">
-  <link rel="stylesheet" crossorigin href="/assets/index-DKZKUGcO.css">
+  <link rel="stylesheet" crossorigin href="/assets/index-DKoSkdHB.css">
 </head>
 
 <body>
+  <div id="ds-splash" aria-hidden="true">
+    <div class="ds-splash-icon">
+      <img src="/pwa-192x192.png" alt="Dimsum Sarang" />
+    </div>
+    <div class="ds-splash-title">Dimsum Sarang</div>
+    <div class="ds-splash-bar"><i></i></div>
+  </div>
+  <script>
+    (function () {
+      var start = Date.now();
+      var dismissed = false;
+      window.__dismissDsSplash = function () {
+        if (dismissed) return;
+        dismissed = true;
+        var el = document.getElementById('ds-splash');
+        if (!el) return;
+        var wait = Math.max(0, 480 - (Date.now() - start));
+        setTimeout(function () {
+          el.classList.add('is-leaving');
+          setTimeout(function () {
+            if (el && el.parentNode) el.parentNode.removeChild(el);
+          }, 440);
+        }, wait);
+      };
+      setTimeout(window.__dismissDsSplash, 3500);
+    })();
+  </script>
   <div id="app"></div>
 </body>
 

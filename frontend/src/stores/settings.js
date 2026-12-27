@@ -8,6 +8,15 @@ export const useSettingsStore = defineStore('settings', () => {
     store_logo: null,
     store_address: '',
     store_phone: '',
+    store_is_open: true,
+    store_is_holiday: false,
+    store_status_mode: 'open',
+    store_open_time: '10:00',
+    store_close_time: '21:00',
+    store_closed_message: 'Maaf, outlet sedang tutup sementara. Kami siap melayani kembali saat jam operasional.',
+    store_holiday_message: 'Outlet sedang libur sementara. Terima kasih atas pengertiannya, sampai jumpa kembali!',
+    store_holiday_until: '',
+    store_operating_hours_label: '10:00 – 21:00 WIB',
   }
   try {
     const cached = localStorage.getItem('cached_store_settings')

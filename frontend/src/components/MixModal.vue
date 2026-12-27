@@ -68,8 +68,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 sm:p-4 backdrop-blur-sm transition-all duration-300 overflow-hidden">
-    <div class="bg-white w-full h-full sm:h-auto sm:max-w-4xl sm:max-h-[90vh] flex flex-col sm:rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up">
+  <div class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center z-50 sm:p-0 sm:p-4 backdrop-blur-sm transition-all duration-300 overflow-hidden">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] sm:h-auto sm:max-w-4xl sm:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
       
       <!-- Simplified Modern Header -->
       <div class="px-6 pt-5 pb-1 sticky top-0 bg-white border-b border-slate-50 z-10">

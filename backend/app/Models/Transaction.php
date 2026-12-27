@@ -35,6 +35,15 @@ class Transaction extends Model
         'notes',
         'payment_method_id',
         'queue_number',
+        'delivery_address_id',
+        'delivery_provider',
+        'shipping_cost',
+        'distance_km',
+        'estimated_delivery_minutes',
+        'delivery_type',
+        'delivery_tracking_id',
+        'delivery_status',
+        'delivery_details',
     ];
 
     protected function casts(): array
@@ -43,6 +52,9 @@ class Transaction extends Model
             'scheduled_date' => 'date',
             'dp_paid_at' => 'datetime',
             'fully_paid_at' => 'datetime',
+            'shipping_cost' => 'decimal:2',
+            'distance_km' => 'decimal:2',
+            'delivery_details' => 'array',
         ];
     }
 
@@ -54,6 +66,11 @@ class Transaction extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function deliveryAddress()
+    {
+        return $this->belongsTo(CustomerAddress::class, 'delivery_address_id');
     }
 
     public function paymentMethod()

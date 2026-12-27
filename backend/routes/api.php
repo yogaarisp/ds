@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\CarouselSlideController;
 use App\Http\Controllers\Api\DatabaseController;
 use App\Http\Controllers\Api\PasswordResetController;
+use App\Http\Controllers\Api\DeliveryController;
 use Illuminate\Support\Facades\Route;
 
 // Auth routes
@@ -27,8 +28,10 @@ Route::post('/password/forgot', [\App\Http\Controllers\Api\PasswordResetControll
 Route::post('/password/reset', [\App\Http\Controllers\Api\PasswordResetController::class, 'resetPassword']);
 Route::post('/password/verify-token', [\App\Http\Controllers\Api\PasswordResetController::class, 'verifyToken']);
 
-// Public Settings
+// Public Settings & Delivery
 Route::get('/settings', [SettingController::class, 'index']);
+Route::get('/delivery/settings', [DeliveryController::class, 'settings']);
+Route::post('/delivery/check-ongkir', [DeliveryController::class, 'checkOngkir']);
 
 // Public Carousel Slides (untuk customer)
 Route::get('/carousel-slides/active', [CarouselSlideController::class, 'active']);
@@ -117,6 +120,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Settings (Owner only) - GET is public now
     Route::put('/settings', [SettingController::class, 'update']);
+    Route::put('/delivery/settings', [DeliveryController::class, 'updateSettings']);
+    Route::get('/delivery/providers', [DeliveryController::class, 'providers']);
+    Route::post('/delivery/providers', [DeliveryController::class, 'storeProvider']);
+    Route::put('/delivery/providers/{provider}', [DeliveryController::class, 'updateProvider']);
+    Route::delete('/delivery/providers/{provider}', [DeliveryController::class, 'destroyProvider']);
     Route::post('/settings/logo', [SettingController::class, 'uploadLogo']);
     Route::post('/settings/favicon', [SettingController::class, 'uploadFavicon']);
     Route::delete('/settings/logo', [SettingController::class, 'deleteLogo']);

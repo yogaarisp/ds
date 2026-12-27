@@ -43,6 +43,27 @@ function stopPolling() {
   }
 }
 
+const isTransferPending = computed(() => {
+  return order.value?.status === 'pending' && order.value?.payment_method?.type === 'transfer'
+})
+
+const confirmTransferWhatsappUrl = computed(() => {
+  const raw = (settingsStore.settings.store_phone || '').replace(/\D/g, '')
+  if (!raw || !order.value) return null
+  const normalized = raw.startsWith('0') ? `62${raw.slice(1)}` : raw
+  const customerName = order.value.customer?.name || order.value.customer_name || 'Pelanggan'
+  const bankName = order.value.payment_method?.name || 'Transfer Bank'
+  const msg = [
+    `Halo ${settingsStore.storeName}, saya ingin konfirmasi pembayaran transfer:`,
+    `• No. Invoice: #${order.value.invoice_number}`,
+    `• Nama: ${customerName}`,
+    `• Total: ${formatCurrency(order.value.total)}`,
+    `• Tujuan: ${bankName}`,
+    `Berikut saya lampirkan bukti transfernya.`
+  ].join('\n')
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(msg)}`
+})
+
 async function fetchOrderDetail(silent = false) {
   if (!silent) loading.value = true
   try {
@@ -384,6 +405,18 @@ function goBack() {
             </template>
           </div>
         </div>
+
+        <!-- Kirim Bukti Transfer WA (untuk Transfer Pending) -->
+        <a
+          v-if="isTransferPending && confirmTransferWhatsappUrl"
+          :href="confirmTransferWhatsappUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-full bg-emerald-600 text-white font-label text-label-lg shadow-sm hover:bg-emerald-700 active:scale-[0.98] transition-all"
+        >
+          <span class="material-symbols-outlined text-title-sm" aria-hidden="true">chat</span>
+          <span>Kirim Bukti Transfer via WA</span>
+        </a>
 
         <!-- Action Row -->
         <div class="grid grid-cols-2 gap-gutter-md">

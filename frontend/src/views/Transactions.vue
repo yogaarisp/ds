@@ -248,6 +248,58 @@ function addToPos() {
   router.push('/pos')
 }
 
+const confirmingTransfer = ref(false)
+
+async function confirmTransferLunas() {
+  if (!selectedTransaction.value || confirmingTransfer.value) return
+  const t = selectedTransaction.value
+  const bankName = t.payment_method?.name || 'Transfer Bank'
+  const totalAmount = Math.round(Number(t.total) || 0)
+
+  const res = await Swal.fire({
+    icon: 'question',
+    title: 'Konfirmasi Transfer Masuk?',
+    html: `Pastikan dana sebesar <b>Rp ${formatPrice(totalAmount)}</b> sudah masuk ke <b>${bankName}</b>.`,
+    showCancelButton: true,
+    confirmButtonText: 'Ya, Sudah Masuk & Lunas',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: '#059669',
+    width: '320px',
+    customClass: {
+      popup: 'rounded-2xl text-sm',
+      title: 'text-base font-bold',
+      htmlContainer: 'text-xs'
+    }
+  })
+
+  if (!res.isConfirmed) return
+
+  confirmingTransfer.value = true
+  try {
+    const response = await transactionApi.complete(t.id, totalAmount, t.payment_method_id, 'full', 0)
+    selectedTransaction.value = response.data
+    await fetchTransactions()
+    Swal.fire({
+      icon: 'success',
+      title: 'Transfer Dikonfirmasi!',
+      text: 'Status pesanan diubah menjadi Lunas & Diproses.',
+      timer: 1600,
+      showConfirmButton: false,
+      width: '300px',
+      customClass: {
+        popup: 'rounded-2xl text-sm',
+        title: 'text-base font-bold',
+        htmlContainer: 'text-xs'
+      }
+    })
+  } catch (error) {
+    console.error('Failed to confirm transfer:', error)
+    Swal.fire('Gagal', error.response?.data?.message || 'Gagal mengkonfirmasi pembayaran.', 'error')
+  } finally {
+    confirmingTransfer.value = false
+  }
+}
+
 function proceedToPay() {
   if (!selectedTransaction.value) return
   
@@ -847,8 +899,12 @@ async function deleteTransaction(transaction) {
 
     <!-- Transaction Detail Modal -->
     <Teleport to="body">
-      <div v-if="selectedTransaction" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-[60] sm:p-4 backdrop-blur-sm transition-all overflow-hidden">
-        <div class="bg-white w-full h-full sm:h-auto sm:max-w-2xl sm:max-h-[92vh] sm:rounded-3xl flex flex-col shadow-2xl overflow-hidden transform transition-all scale-100 animate-fade-in-up">
+      <div v-if="selectedTransaction" class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center z-[60] sm:p-0 sm:p-4 backdrop-blur-sm transition-all overflow-hidden">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] sm:h-auto sm:max-w-2xl sm:max-h-[92vh] flex flex-col shadow-2xl overflow-hidden transform transition-all scale-100 ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
           <!-- Header -->
           <div class="px-4 py-3 border-b border-slate-50 flex items-center gap-3 bg-white/80 backdrop-blur sticky top-0 z-10 shrink-0">
             <button 
@@ -1033,6 +1089,16 @@ async function deleteTransaction(transaction) {
                  <p class="font-bold text-emerald-600 text-sm leading-none">Rp {{ formatPrice(selectedTransaction.change_amount) }}</p>
               </div>
             </div>
+
+             <button
+               v-if="selectedTransaction.status === 'pending' && selectedTransaction.payment_method?.type === 'transfer'"
+               @click="confirmTransferLunas"
+               :disabled="confirmingTransfer"
+               class="w-full mb-2.5 px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-emerald-600 hover:bg-emerald-700 transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 disabled:opacity-60"
+             >
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><polyline points="20 6 9 17 4 12"/></svg>
+               <span>{{ confirmingTransfer ? 'Memproses...' : 'Konfirmasi Transfer Masuk (Lunas)' }}</span>
+             </button>
 
              <div class="flex gap-2">
                 <button 

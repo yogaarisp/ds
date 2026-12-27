@@ -29,6 +29,36 @@ class SettingController extends Controller
         if (isset($settings['store_longitude'])) {
             $settings['store_longitude'] = (float) $settings['store_longitude'];
         }
+
+        // Store Open/Closed/Holiday Status
+        $statusMode = $settings['store_status_mode'] ?? 'open';
+        $openTime = $settings['store_open_time'] ?? '10:00';
+        $closeTime = $settings['store_close_time'] ?? '21:00';
+        $closedMessage = $settings['store_closed_message'] ?? 'Maaf, outlet sedang tutup sementara. Kami siap melayani kembali saat jam operasional.';
+        $holidayMessage = $settings['store_holiday_message'] ?? 'Outlet sedang libur sementara. Terima kasih atas pengertiannya, sampai jumpa kembali!';
+        $holidayUntil = $settings['store_holiday_until'] ?? '';
+
+        $isOpen = true;
+        if (in_array($statusMode, ['closed', 'holiday'], true)) {
+            $isOpen = false;
+        } elseif ($statusMode === 'auto') {
+            $nowTime = now('Asia/Jakarta')->format('H:i');
+            if ($openTime <= $closeTime) {
+                $isOpen = ($nowTime >= $openTime && $nowTime < $closeTime);
+            } else {
+                $isOpen = ($nowTime >= $openTime || $nowTime < $closeTime);
+            }
+        }
+
+        $settings['store_status_mode'] = $statusMode;
+        $settings['store_open_time'] = $openTime;
+        $settings['store_close_time'] = $closeTime;
+        $settings['store_closed_message'] = $closedMessage;
+        $settings['store_holiday_message'] = $holidayMessage;
+        $settings['store_holiday_until'] = $holidayUntil;
+        $settings['store_is_open'] = $isOpen;
+        $settings['store_is_holiday'] = ($statusMode === 'holiday');
+        $settings['store_operating_hours_label'] = "{$openTime} – {$closeTime} WIB";
         
         return response()->json($settings);
     }
@@ -42,6 +72,12 @@ class SettingController extends Controller
             'store_instagram' => 'nullable|string|max:255',
             'store_latitude' => 'nullable|numeric|between:-90,90',
             'store_longitude' => 'nullable|numeric|between:-180,180',
+            'store_status_mode' => 'nullable|in:auto,open,closed,holiday',
+            'store_open_time' => 'nullable|date_format:H:i',
+            'store_close_time' => 'nullable|date_format:H:i',
+            'store_closed_message' => 'nullable|string|max:500',
+            'store_holiday_message' => 'nullable|string|max:500',
+            'store_holiday_until' => 'nullable|string|max:120',
             'mail_host' => 'nullable|string|max:255',
             'mail_port' => 'nullable|string|max:10',
             'mail_username' => 'nullable|string|max:255',

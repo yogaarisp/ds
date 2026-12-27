@@ -84,8 +84,12 @@ function formatPhoneInput(e) {
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center sm:p-4">
-    <div class="bg-white w-full h-full sm:h-auto sm:max-w-lg sm:rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] flex flex-col overflow-hidden animate-fade-in-up">
+  <div class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-end sm:items-center justify-center sm:p-0 sm:p-4">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] sm:h-auto sm:max-w-lg shadow-[0_20px_50px_rgba(0,0,0,0.2)] flex flex-col overflow-hidden ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
       <!-- Header -->
       <div class="px-6 py-5 border-b border-slate-50 flex items-center gap-3 bg-white sticky top-0 z-10 font-outfit">
         <button 

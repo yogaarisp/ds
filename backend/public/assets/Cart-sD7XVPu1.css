@@ -1,0 +1,1 @@
+@keyframes slide-up-c99204a0{0%{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}@keyframes fade-in-c99204a0{0%{opacity:0}to{opacity:1}}.animate-slide-up[data-v-c99204a0]{animation:slide-up-c99204a0 .22s cubic-bezier(.2,0,0,1)}.animate-fade-in[data-v-c99204a0]{animation:fade-in-c99204a0 .2s ease-out}

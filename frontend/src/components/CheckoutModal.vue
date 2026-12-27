@@ -693,9 +693,13 @@ const quickAmounts = computed(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-[70] sm:p-4 backdrop-blur-sm">
+  <div class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center z-[70] sm:p-0 sm:p-4 backdrop-blur-sm">
     <!-- Mobile: Fixed full screen, Desktop: Centered modal -->
-    <div class="bg-white w-full h-full sm:h-auto sm:max-w-md sm:max-h-[92vh] sm:rounded-3xl flex flex-col shadow-2xl overflow-hidden animate-fade-in-up">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] sm:h-auto sm:max-w-md sm:max-h-[92vh] flex flex-col shadow-2xl overflow-hidden ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
       <!-- Checkout Form -->
       <div class="flex flex-col h-full sm:max-h-[92vh]">
         <!-- Header - Fixed on mobile -->

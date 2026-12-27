@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Transaction;
+use App\Models\TransactionItem;
 use App\Models\Table;
 use App\Models\Customer;
 use Illuminate\Http\JsonResponse;
@@ -103,9 +104,61 @@ class DsMcpController extends Controller
                             'inputSchema' => ['type' => 'object', 'properties' => ['status' => ['type' => 'string'], 'limit' => ['type' => 'integer']]]
                         ],
                         [
+                            'name' => 'create_dimsum_transaction',
+                            'description' => 'Buat transaksi/pesanan dimsum baru.',
+                            'inputSchema' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'customer_name' => ['type' => 'string'],
+                                    'table_id' => ['type' => 'integer'],
+                                    'order_type' => ['type' => 'string', 'enum' => ['dine_in', 'takeaway', 'delivery']],
+                                    'payment_status' => ['type' => 'string', 'enum' => ['unpaid', 'paid', 'dp']],
+                                    'notes' => ['type' => 'string'],
+                                    'items' => [
+                                        'type' => 'array',
+                                        'items' => [
+                                            'type' => 'object',
+                                            'properties' => [
+                                                'product_id' => ['type' => 'integer'],
+                                                'quantity' => ['type' => 'integer'],
+                                                'notes' => ['type' => 'string']
+                                            ],
+                                            'required' => ['product_id', 'quantity']
+                                        ]
+                                    ]
+                                ],
+                                'required' => ['items']
+                            ]
+                        ],
+                        [
+                            'name' => 'update_transaction_status',
+                            'description' => 'Ubah status transaksi atau status pembayaran.',
+                            'inputSchema' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'transaction_id' => ['type' => 'integer'],
+                                    'status' => ['type' => 'string'],
+                                    'payment_status' => ['type' => 'string']
+                                ],
+                                'required' => ['transaction_id']
+                            ]
+                        ],
+                        [
                             'name' => 'get_table_status',
                             'description' => 'Cek status meja dimsum.',
                             'inputSchema' => ['type' => 'object', 'properties' => new \stdClass()]
+                        ],
+                        [
+                            'name' => 'update_table_status',
+                            'description' => 'Ubah status meja (available, occupied, reserved).',
+                            'inputSchema' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'table_id' => ['type' => 'integer'],
+                                    'status' => ['type' => 'string']
+                                ],
+                                'required' => ['table_id', 'status']
+                            ]
                         ]
                     ]
                 ]
@@ -190,9 +243,92 @@ class DsMcpController extends Controller
                 $txs = $query->limit($limit)->get();
                 return ['transactions' => $txs, 'count' => $txs->count()];
 
+            case 'create_dimsum_transaction':
+                $itemsInput = $args['items'] ?? [];
+                if (empty($itemsInput) || !is_array($itemsInput)) {
+                    return ['error' => 'items wajib diisi minimal 1 item'];
+                }
+                return DB::transaction(function () use ($args, $itemsInput) {
+                    $subtotal = 0;
+                    $resolvedItems = [];
+                    foreach ($itemsInput as $row) {
+                        $product = Product::findOrFail($row['product_id']);
+                        $qty = max(1, (int) ($row['quantity'] ?? 1));
+                        $lineTotal = $product->price * $qty;
+                        $subtotal += $lineTotal;
+                        $resolvedItems[] = [
+                            'product' => $product,
+                            'quantity' => $qty,
+                            'unit_price' => $product->price,
+                            'subtotal' => $lineTotal,
+                            'notes' => $row['notes'] ?? null,
+                        ];
+                    }
+
+                    $paymentStatus = $args['payment_status'] ?? 'unpaid';
+                    $paidAmount = $paymentStatus === 'paid' ? $subtotal : 0;
+                    $remaining = $paymentStatus === 'paid' ? 0 : $subtotal;
+
+                    $tx = Transaction::create([
+                        'invoice_number' => 'INV-MCP-' . now()->format('YmdHis') . '-' . rand(100, 999),
+                        'customer_name' => $args['customer_name'] ?? 'Guest',
+                        'table_id' => $args['table_id'] ?? null,
+                        'order_type' => $args['order_type'] ?? (!empty($args['table_id']) ? 'dine_in' : 'takeaway'),
+                        'subtotal' => $subtotal,
+                        'discount' => 0,
+                        'total' => $subtotal,
+                        'paid_amount' => $paidAmount,
+                        'change_amount' => 0,
+                        'remaining_amount' => $remaining,
+                        'payment_status' => $paymentStatus,
+                        'fully_paid_at' => $paymentStatus === 'paid' ? now() : null,
+                        'status' => $args['status'] ?? 'pending',
+                        'notes' => $args['notes'] ?? 'Order via MCP',
+                    ]);
+
+                    foreach ($resolvedItems as $item) {
+                        TransactionItem::create([
+                            'transaction_id' => $tx->id,
+                            'item_type' => 'product',
+                            'product_id' => $item['product']->id,
+                            'quantity' => $item['quantity'],
+                            'unit_price' => $item['unit_price'],
+                            'subtotal' => $item['subtotal'],
+                            'notes' => $item['notes'],
+                        ]);
+                        if (isset($item['product']->stock)) {
+                            $item['product']->decrement('stock', $item['quantity']);
+                        }
+                    }
+
+                    return ['transaction' => $tx->load('items'), 'message' => 'Transaksi berhasil dibuat'];
+                });
+
+            case 'update_transaction_status':
+                $tx = Transaction::findOrFail($args['transaction_id']);
+                $updates = [];
+                if (isset($args['status'])) {
+                    $updates['status'] = $args['status'];
+                }
+                if (isset($args['payment_status'])) {
+                    $updates['payment_status'] = $args['payment_status'];
+                    if ($args['payment_status'] === 'paid') {
+                        $updates['paid_amount'] = $tx->total;
+                        $updates['remaining_amount'] = 0;
+                        $updates['fully_paid_at'] = now();
+                    }
+                }
+                $tx->update($updates);
+                return ['transaction' => $tx->fresh(), 'message' => 'Status transaksi diperbarui'];
+
             case 'get_table_status':
                 $tables = Table::all(['id', 'name', 'status', 'capacity']);
                 return ['tables' => $tables];
+
+            case 'update_table_status':
+                $table = Table::findOrFail($args['table_id']);
+                $table->update(['status' => $args['status']]);
+                return ['table' => $table->fresh(), 'message' => 'Status meja diperbarui'];
 
             default:
                 return ['error' => "Tool '$name' not found."];

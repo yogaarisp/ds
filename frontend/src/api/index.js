@@ -402,3 +402,14 @@ export const tableApi = {
   findByCode: (code) => api.get(`/tables/code/${code}`),
   generateQr: (id) => api.get(`/tables/${id}/qr`),
 }
+
+// Delivery & Cek Ongkir
+export const deliveryApi = {
+  getSettings: () => api.get('/delivery/settings'),
+  checkOngkir: (data) => api.post('/delivery/check-ongkir', data),
+  updateSettings: (data) => api.put('/delivery/settings', data),
+  getProviders: () => api.get('/delivery/providers'),
+  createProvider: (data) => api.post('/delivery/providers', data),
+  updateProvider: (id, data) => api.put(`/delivery/providers/${id}`, data),
+  deleteProvider: (id) => api.delete(`/delivery/providers/${id}`),
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dimsum-sarang-pwa-v1'
+const CACHE_NAME = 'dimsum-sarang-pwa-v2-20261227'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()

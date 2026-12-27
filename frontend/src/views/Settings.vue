@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { settingApi, userApi, paymentMethodApi, carouselApi, databaseApi, STORAGE_BASE_URL } from '../api'
+import { settingApi, userApi, paymentMethodApi, carouselApi, databaseApi, deliveryApi, STORAGE_BASE_URL } from '../api'
 import { useSettingsStore } from '../stores/settings'
 import { useAuthStore } from '../stores/auth'
 import { usePrinter } from '@/composables/usePrinter'
@@ -43,6 +43,12 @@ const settings = ref({
   store_instagram: '',
   store_latitude: -6.2088, // Default Jakarta
   store_longitude: 106.8456,
+  store_status_mode: 'open',
+  store_open_time: '10:00',
+  store_close_time: '21:00',
+  store_closed_message: 'Maaf, outlet sedang tutup sementara. Kami siap melayani kembali saat jam operasional.',
+  store_holiday_message: 'Outlet sedang libur sementara. Terima kasih atas pengertiannya, sampai jumpa kembali!',
+  store_holiday_until: '',
   mail_host: 'smtp.gmail.com',
   mail_port: '587',
   mail_username: '',
@@ -138,11 +144,98 @@ const importFileInput = ref(null)
 const discoveredPrinters = ref([])
 const showNativeScanResult = ref(false)
 
+// Delivery & Ongkir Settings
+const deliveryForm = ref({
+  store_name: 'Dimsum Sarang',
+  store_address: '',
+  store_latitude: -6.9932,
+  store_longitude: 110.4203,
+  minimum_order: 25000,
+  is_delivery_active: true,
+})
+const deliveryProviders = ref([])
+const savingDelivery = ref(false)
+const savingProviderId = ref(null)
+const gettingStoreGps = ref(false)
+
+async function loadDeliveryData() {
+  try {
+    const [setRes, provRes] = await Promise.all([
+      deliveryApi.getSettings(),
+      deliveryApi.getProviders()
+    ])
+    deliveryForm.value = {
+      store_name: setRes.data.store_name || 'Dimsum Sarang',
+      store_address: setRes.data.store_address || '',
+      store_latitude: setRes.data.store_latitude ?? -6.9932,
+      store_longitude: setRes.data.store_longitude ?? 110.4203,
+      minimum_order: setRes.data.minimum_order ?? 25000,
+      is_delivery_active: setRes.data.is_delivery_active ?? true,
+    }
+    deliveryProviders.value = provRes.data || []
+  } catch (e) {
+    console.error('Failed to load delivery data:', e)
+  }
+}
+
+function useStoreCurrentGps() {
+  if (!navigator.geolocation) {
+    Swal.fire('Tidak Didukung', 'Browser tidak mendukung GPS', 'warning')
+    return
+  }
+  gettingStoreGps.value = true
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      deliveryForm.value.store_latitude = Number(pos.coords.latitude.toFixed(6))
+      deliveryForm.value.store_longitude = Number(pos.coords.longitude.toFixed(6))
+      gettingStoreGps.value = false
+    },
+    () => {
+      gettingStoreGps.value = false
+      Swal.fire('Gagal', 'Pastikan izin lokasi browser aktif.', 'error')
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  )
+}
+
+async function saveDeliverySettings() {
+  savingDelivery.value = true
+  try {
+    await deliveryApi.updateSettings(deliveryForm.value)
+    Swal.fire('Tersimpan', 'Pengaturan pengiriman & lokasi toko berhasil disimpan.', 'success')
+  } catch (e) {
+    Swal.fire('Gagal', e.response?.data?.message || 'Gagal menyimpan pengaturan pengiriman', 'error')
+  } finally {
+    savingDelivery.value = false
+  }
+}
+
+async function saveProvider(provider) {
+  savingProviderId.value = provider.id
+  try {
+    await deliveryApi.updateProvider(provider.id, {
+      name: provider.name,
+      is_active: provider.is_active,
+      base_cost: Number(provider.base_cost),
+      cost_per_km: Number(provider.cost_per_km),
+      max_distance: Number(provider.max_distance),
+      base_time_minutes: Number(provider.base_time_minutes),
+      time_per_km_minutes: Number(provider.time_per_km_minutes),
+    })
+    Swal.fire('Tersimpan', `Tarif ${provider.name} diperbarui.`, 'success')
+  } catch (e) {
+    Swal.fire('Gagal', e.response?.data?.message || 'Gagal memperbarui kurir', 'error')
+  } finally {
+    savingProviderId.value = null
+  }
+}
+
 onMounted(() => {
   loadSettings()
   loadUsers()
   loadPaymentMethods()
   loadCarouselSlides()
+  loadDeliveryData()
   
   // Only load database info if user is owner
   if (authStore.user?.role === 'owner') {
@@ -209,6 +302,12 @@ async function saveSettings() {
       store_instagram: settings.value.store_instagram,
       store_latitude: settings.value.store_latitude,
       store_longitude: settings.value.store_longitude,
+      store_status_mode: settings.value.store_status_mode,
+      store_open_time: settings.value.store_open_time,
+      store_close_time: settings.value.store_close_time,
+      store_closed_message: settings.value.store_closed_message,
+      store_holiday_message: settings.value.store_holiday_message,
+      store_holiday_until: settings.value.store_holiday_until,
       mail_host: settings.value.mail_host,
       mail_port: settings.value.mail_port,
       mail_username: settings.value.mail_username,
@@ -1366,6 +1465,7 @@ function handleAutoPrintChange(enabled) {
         <button
           v-for="tab in [
             { id: 'store', label: 'Toko', icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4' },
+            { id: 'delivery', label: 'Ongkir', icon: 'M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0' },
             { id: 'carousel', label: 'Banner', icon: 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z' },
             { id: 'users', label: 'User', icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z' },
             { id: 'customer_types', label: 'Tipe', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z' },
@@ -1511,6 +1611,105 @@ function handleAutoPrintChange(enabled) {
               </button>
             </div>
           </div>
+
+          <!-- Status Operasional Toko (Customer Web Freeze Overlay) -->
+          <div class="pt-6 border-t border-slate-100 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800">Status Operasional Toko (Web Customer)</h3>
+                <p class="text-[11px] text-slate-400">Mengatur tampilan buka, tutup (freeze iOS), atau libur pada halaman customer</p>
+              </div>
+              <span
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold w-fit"
+                :class="{
+                  'bg-emerald-100 text-emerald-700': settings.store_status_mode === 'open',
+                  'bg-sky-100 text-sky-700': settings.store_status_mode === 'auto',
+                  'bg-rose-100 text-rose-700': settings.store_status_mode === 'closed',
+                  'bg-amber-100 text-amber-800': settings.store_status_mode === 'holiday',
+                }"
+              >
+                {{
+                  settings.store_status_mode === 'open' ? '🟢 Buka Manual' :
+                  settings.store_status_mode === 'auto' ? '🕒 Otomatis Jam Buka' :
+                  settings.store_status_mode === 'closed' ? '🔴 Tutup Sementara' : '🏖️ Sedang Libur'
+                }}
+              </span>
+            </div>
+
+            <!-- 4 Mode Buttons -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <button
+                type="button"
+                @click="settings.store_status_mode = 'open'"
+                class="p-3 rounded-xl border text-left transition-all"
+                :class="settings.store_status_mode === 'open' ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500' : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100'"
+              >
+                <p class="text-xs font-bold text-slate-800">🟢 Buka</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Selalu buka</p>
+              </button>
+              <button
+                type="button"
+                @click="settings.store_status_mode = 'auto'"
+                class="p-3 rounded-xl border text-left transition-all"
+                :class="settings.store_status_mode === 'auto' ? 'border-sky-500 bg-sky-50/70 ring-1 ring-sky-500' : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100'"
+              >
+                <p class="text-xs font-bold text-slate-800">🕒 Otomatis</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Ikut jam buka-tutup</p>
+              </button>
+              <button
+                type="button"
+                @click="settings.store_status_mode = 'closed'"
+                class="p-3 rounded-xl border text-left transition-all"
+                :class="settings.store_status_mode === 'closed' ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-500' : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100'"
+              >
+                <p class="text-xs font-bold text-slate-800">🔴 Tutup</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Tutup sementara</p>
+              </button>
+              <button
+                type="button"
+                @click="settings.store_status_mode = 'holiday'"
+                class="p-3 rounded-xl border text-left transition-all"
+                :class="settings.store_status_mode === 'holiday' ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500' : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100'"
+              >
+                <p class="text-xs font-bold text-slate-800">🏖️ Libur</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Mode sedang libur</p>
+              </button>
+            </div>
+
+            <!-- Jam Operasional -->
+            <div class="grid grid-cols-2 gap-4">
+              <div class="space-y-1.5">
+                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Jam Buka (WIB)</label>
+                <input v-model="settings.store_open_time" type="time" class="w-full bg-slate-50 border-none rounded-xl px-4 py-3 text-sm font-bold text-slate-700" />
+              </div>
+              <div class="space-y-1.5">
+                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Jam Tutup (WIB)</label>
+                <input v-model="settings.store_close_time" type="time" class="w-full bg-slate-50 border-none rounded-xl px-4 py-3 text-sm font-bold text-slate-700" />
+              </div>
+            </div>
+
+            <!-- Pesan Tutup -->
+            <div v-if="settings.store_status_mode === 'closed' || settings.store_status_mode === 'auto'" class="space-y-1.5">
+              <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Pesan Saat Tutup</label>
+              <textarea v-model="settings.store_closed_message" rows="2" class="w-full bg-slate-50 border-none rounded-xl px-4 py-3 text-sm text-slate-700" placeholder="Maaf, outlet sedang tutup sementara..."></textarea>
+            </div>
+
+            <!-- Pesan & Tanggal Buka Kembali (Libur) -->
+            <div v-if="settings.store_status_mode === 'holiday'" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="space-y-1.5">
+                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Pesan Saat Libur</label>
+                <textarea v-model="settings.store_holiday_message" rows="2" class="w-full bg-slate-50 border-none rounded-xl px-4 py-3 text-sm text-slate-700" placeholder="Outlet sedang libur sementara..."></textarea>
+              </div>
+              <div class="space-y-1.5">
+                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Info Buka Kembali (Opsional)</label>
+                <input v-model="settings.store_holiday_until" type="text" class="w-full bg-slate-50 border-none rounded-xl px-4 py-3 text-sm font-bold text-slate-700" placeholder="Misal: Senin, 29 Des 2026" />
+              </div>
+            </div>
+
+            <button @click="saveSettings" :disabled="saving" class="w-full sm:w-auto px-6 bg-slate-800 py-3 rounded-xl text-white font-bold text-[11px] tracking-widest uppercase hover:bg-slate-900 transition-all active:scale-[0.98]">
+              {{ saving ? 'Menyimpan...' : 'Simpan Status Toko' }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1608,8 +1807,12 @@ function handleAutoPrintChange(enabled) {
     </div>
 
     <!-- Carousel Modal -->
-    <div v-if="showCarouselModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-3">
-      <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div v-if="showCarouselModal" @click.self="showCarouselModal = false" class="ios-sheet-backdrop fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center z-[9999] p-0 sm:p-3">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <div class="px-6 pt-6 pb-3 flex justify-between items-center text-slate-800 border-b border-slate-100">
           <h2 class="text-xl font-bold tracking-tight">{{ editingCarousel ? 'Edit Slide' : 'Slide Baru' }}</h2>
           <button @click="showCarouselModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-400 hover:bg-red-50 hover:text-red-500 transition-all">
@@ -1702,9 +1905,6 @@ function handleAutoPrintChange(enabled) {
 
           <!-- Action Buttons -->
           <div class="flex gap-3 pt-2">
-            <button type="button" @click="showCarouselModal = false" class="flex-1 py-3.5 rounded-xl text-slate-400 font-bold text-xs hover:bg-slate-50 transition-all">
-              Batal
-            </button>
             <button @click="saveCarousel" class="flex-[2] bg-primary-500 py-3.5 rounded-xl text-white font-bold text-xs uppercase tracking-widest shadow-lg shadow-primary-500/20 hover:bg-primary-600 transition-all active:scale-[0.97]">
               Simpan Slide
             </button>
@@ -1848,8 +2048,12 @@ function handleAutoPrintChange(enabled) {
     </div>
 
     <!-- User Modal -->
-    <div v-if="showUserModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-3">
-      <div class="bg-white rounded-xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col">
+    <div v-if="showUserModal" @click.self="showUserModal = false" class="ios-sheet-backdrop fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center z-[9999] p-0 sm:p-3">
+ <div class="max-h-[92dvh] ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white rounded-xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <div class="px-6 pt-6 pb-2 flex justify-between items-center text-slate-800">
           <h2 class="text-xl font-bold tracking-tight">{{ editingUser ? 'Edit User' : 'User Baru' }}</h2>
           <button @click="showUserModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-400 hover:bg-red-50 hover:text-red-500 transition-all">
@@ -1921,9 +2125,6 @@ function handleAutoPrintChange(enabled) {
           </div>
 
           <div class="flex gap-3 pt-3">
-            <button type="button" @click="showUserModal = false" class="flex-1 py-3.5 rounded-xl text-slate-400 font-bold text-xs hover:bg-slate-50 transition-all">
-              Batal
-            </button>
             <button @click="saveUser" class="flex-[2] bg-primary-500 py-3.5 rounded-xl text-white font-bold text-xs uppercase tracking-widest shadow-lg shadow-primary-500/20 hover:bg-primary-600 transition-all active:scale-[0.97]">
               Simpan User
             </button>
@@ -1933,8 +2134,12 @@ function handleAutoPrintChange(enabled) {
     </div>
 
     <!-- Payment Modal -->
-    <div v-if="showPaymentModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-3">
-      <div class="bg-white rounded-xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col">
+    <div v-if="showPaymentModal" @click.self="showPaymentModal = false" class="ios-sheet-backdrop fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center z-[9999] p-0 sm:p-3">
+ <div class="max-h-[92dvh] ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white rounded-xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <div class="px-6 pt-6 pb-2 flex justify-between items-center text-slate-800">
           <h2 class="text-xl font-bold tracking-tight">{{ editingPayment ? 'Edit Metode' : 'Metode Baru' }}</h2>
           <button @click="showPaymentModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-400 hover:bg-red-50 hover:text-red-500 transition-all">
@@ -2015,9 +2220,6 @@ function handleAutoPrintChange(enabled) {
           </div>
 
           <div class="flex gap-3 pt-2">
-            <button type="button" @click="showPaymentModal = false" class="flex-1 py-3.5 rounded-xl text-slate-400 font-bold text-xs hover:bg-slate-50 transition-all">
-              Batal
-            </button>
             <button @click="savePayment" class="flex-[2] bg-primary-500 py-3.5 rounded-xl text-white font-bold text-xs uppercase tracking-widest shadow-lg shadow-primary-500/20 hover:bg-primary-600 transition-all">
               Simpan Metode
             </button>
@@ -2743,8 +2945,12 @@ function handleAutoPrintChange(enabled) {
     </div>
 
     <!-- Native Printer Scan Result Modal -->
-    <div v-if="showNativeScanResult" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-      <div class="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl animate-scale-in">
+    <div v-if="showNativeScanResult" @click.self="showNativeScanResult = false" class="ios-sheet-backdrop fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+ <div class="max-h-[92dvh] ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full max-w-sm overflow-hidden shadow-2xl animate-scale-in">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <div class="p-6 border-b border-slate-100 flex items-center justify-between">
           <h3 class="font-bold text-slate-800">Pilih Printer</h3>
           <button @click="showNativeScanResult = false" class="text-slate-400 hover:text-slate-600">
@@ -2799,8 +3005,12 @@ function handleAutoPrintChange(enabled) {
 
   <!-- Map Picker Modal -->
   <Teleport to="body">
-    <div v-if="showMapPicker" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-hidden h-[100dvh]">
-      <div class="bg-white w-full max-w-2xl h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden flex flex-col">
+    <div v-if="showMapPicker" class="ios-sheet-backdrop fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4 overflow-hidden h-[100dvh]">
+ <div class="max-h-[92dvh] ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full max-w-2xl h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden flex flex-col">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <!-- Header -->
         <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
           <div>

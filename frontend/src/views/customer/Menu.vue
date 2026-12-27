@@ -35,6 +35,71 @@ const showDetailModal = ref(false)
 const showCartPreview = ref(false)
 const selectedCombination = ref(null)
 
+// Product Bottom Sheet State (Paket Satuan)
+const showProductSheet = ref(false)
+const selectedProduct = ref(null)
+const productQty = ref(1)
+
+function openProductSheet(product) {
+  if (!product || product.stock <= 0) return
+  selectedProduct.value = product
+  productQty.value = 1
+  showProductSheet.value = true
+}
+
+function closeProductSheet() {
+  showProductSheet.value = false
+  setTimeout(() => {
+    if (!showProductSheet.value) selectedProduct.value = null
+  }, 260)
+}
+
+function confirmProductToCart() {
+  if (!selectedProduct.value || selectedProduct.value.stock <= 0) return
+  const p = selectedProduct.value
+  const price = p.final_price ?? p.base_price
+  cartStore.addItem({
+    type: 'product',
+    id: p.id,
+    name: p.name,
+    price: price,
+    image: p.image,
+    quantity: productQty.value
+  })
+  closeProductSheet()
+}
+
+let revealObserver = null
+if (typeof window !== 'undefined' && 'IntersectionObserver' in window) {
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed')
+          revealObserver.unobserve(entry.target)
+        }
+      })
+    },
+    { threshold: 0.06, rootMargin: '0px 0px -20px 0px' }
+  )
+}
+
+const vReveal = {
+  mounted(el, binding) {
+    const delay = Number(binding.value) || 0
+    el.style.transitionDelay = `${delay}ms`
+    el.classList.add('scroll-reveal-item')
+    if (!revealObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.classList.add('is-revealed')
+      return
+    }
+    revealObserver.observe(el)
+  },
+  unmounted(el) {
+    if (revealObserver) revealObserver.unobserve(el)
+  }
+}
+
 const isMounted = ref(false)
 
 onMounted(async () => {
@@ -59,6 +124,7 @@ onMounted(async () => {
 onUnmounted(() => {
   isMounted.value = false
   window.removeEventListener('scroll', handleScroll)
+  if (revealObserver) revealObserver.disconnect()
 })
 
 async function fetchData() {
@@ -286,9 +352,15 @@ function goToCheckout() {
 
     <!-- Content Area -->
     <div class="bg-white dark:bg-slate-900 relative scroll-smooth ml-[72px] sm:ml-[80px] min-h-screen" id="menu-content">
-      <!-- Loading State -->
-      <div v-if="loading" class="flex items-center justify-center min-h-screen">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+      <!-- Loading State (iOS Logo Loader) -->
+      <div v-if="loading" class="flex flex-col items-center justify-center min-h-[75vh] px-6">
+        <div class="w-16 h-16 rounded-2xl bg-white dark:bg-slate-800 p-2 shadow-[0_14px_32px_-10px_rgba(167,52,0,0.28)] border border-orange-100/80 dark:border-slate-700 flex items-center justify-center menu-logo-pulse">
+          <img src="/pwa-192x192.png" alt="Dimsum Sarang" class="w-full h-full object-contain rounded-xl" />
+        </div>
+        <div class="mt-4 w-24 h-1 rounded-full bg-orange-100 dark:bg-slate-800 overflow-hidden">
+          <div class="h-full w-1/2 rounded-full bg-gradient-to-r from-[#A73400] to-[#D9531E] menu-bar-glide"></div>
+        </div>
+        <p class="mt-2.5 text-xs font-medium text-slate-400 dark:text-slate-500 tracking-wide">Memuat menu...</p>
       </div>
 
       <div v-else class="pb-24">
@@ -371,7 +443,7 @@ function goToCheckout() {
 
             <!-- PRODUCTS VIEW (Paket Satuan) -->
             <div v-else-if="section.viewType === 'list'" class="grid grid-cols-1 gap-0">
-               <div v-for="product in section.items" :key="product._unique_key || product.id" class="flex gap-3 py-2 px-2 rounded-xl border border-transparent bg-white dark:bg-slate-800 transition-all">
+               <div v-for="(product, pIdx) in section.items" :key="product._unique_key || product.id" v-reveal="Math.min(pIdx * 35, 175)" @click="product.stock > 0 ? openProductSheet(product) : null" class="flex gap-3 py-2 px-2 rounded-xl border border-transparent bg-white dark:bg-slate-800 transition-all cursor-pointer active:scale-[0.98]">
                    <!-- Image -->
                    <div class="w-20 h-20 shrink-0 bg-slate-50 dark:bg-slate-700 rounded-lg overflow-hidden border border-transparent relative">
                       <LazyImage 
@@ -396,7 +468,7 @@ function goToCheckout() {
                      <div class="flex items-end justify-between mt-2">
                        <div class="font-label text-label-lg text-primary-600 tabular-nums">{{ formatCurrency(product.final_price ?? product.base_price) }}</div>
                        <button 
-                          @click="product.stock > 0 ? addToCart(product, 'product') : null"
+                          @click.stop="product.stock > 0 ? openProductSheet(product) : null"
                           class="h-8 w-8 flex items-center justify-center bg-primary-50 text-primary-600 font-title text-title-md rounded-lg border border-primary-100 active:scale-95 disabled:opacity-50 disabled:grayscale disabled:pointer-events-none"
                           :disabled="product.stock <= 0"
                         >
@@ -416,14 +488,90 @@ function goToCheckout() {
       </div>
     </div>
 
-    <!-- Detail Modal -->
+    <!-- Detail Modal (Mix / Paket) -->
     <CombinationDetailModal
-      v-if="showDetailModal && selectedCombination"
       :show="showDetailModal"
-      :combination="selectedCombination"
-      @close="showDetailModal = false; selectedCombination = null"
+      :combination="selectedCombination || {}"
+      @close="showDetailModal = false; setTimeout(() => { if (!showDetailModal) selectedCombination = null }, 260)"
       @add-to-cart="handleAddToCartFromModal"
     />
+
+    <!-- Product Bottom Sheet (Paket Satuan) -->
+    <div class="fixed inset-0 z-[60] flex items-end justify-center sm:items-center pointer-events-none overscroll-none">
+      <Transition name="sheet-fade">
+        <div
+          v-if="showProductSheet"
+          class="absolute inset-0 bg-black/45 backdrop-blur-[2px] pointer-events-auto touch-none"
+          @click="closeProductSheet"
+        ></div>
+      </Transition>
+      <Transition name="sheet-slide-up">
+        <div
+          v-if="showProductSheet && selectedProduct"
+          role="dialog"
+          aria-modal="true"
+          class="relative w-full max-w-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-t-3xl sm:rounded-3xl border border-slate-200/70 dark:border-slate-800 overflow-hidden pointer-events-auto shadow-[0_-8px_32px_rgba(38,24,20,0.18)]"
+        >
+          <div class="sm:hidden flex justify-center pt-2.5 pb-1">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80 dark:bg-slate-700"></span>
+          </div>
+          <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-title text-title-md">Detail Menu</h3>
+            <button
+              type="button"
+              @click="closeProductSheet"
+              class="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition"
+              aria-label="Tutup"
+            >
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+          <div class="p-4 space-y-4">
+            <div class="flex gap-3.5 items-start">
+              <div class="w-20 h-20 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">
+                <LazyImage
+                  v-if="selectedProduct.image"
+                  :src="`${STORAGE_BASE_URL}/${selectedProduct.image}`"
+                  class="w-full h-full object-cover"
+                />
+                <div v-else class="w-full h-full flex items-center justify-center text-2xl">🥟</div>
+              </div>
+              <div class="flex-1 min-w-0">
+                <h4 class="font-title text-title-md text-slate-900 dark:text-white leading-snug">{{ selectedProduct.name }}</h4>
+                <p class="font-body text-body-sm text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{{ selectedProduct.description || 'Dimsum pilihan fresh & hangat.' }}</p>
+                <div class="font-label text-label-lg text-primary-600 mt-2 tabular-nums">
+                  {{ formatCurrency(selectedProduct.final_price ?? selectedProduct.base_price) }}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 rounded-full p-1">
+                <button
+                  type="button"
+                  @click="productQty > 1 ? productQty-- : null"
+                  :disabled="productQty <= 1"
+                  class="w-9 h-9 rounded-full bg-white dark:bg-slate-700 flex items-center justify-center font-bold text-slate-700 dark:text-white shadow-sm active:scale-90 disabled:opacity-40 transition"
+                >−</button>
+                <span class="w-7 text-center font-label text-label-lg tabular-nums">{{ productQty }}</span>
+                <button
+                  type="button"
+                  @click="productQty < (selectedProduct.stock || 99) ? productQty++ : null"
+                  :disabled="productQty >= (selectedProduct.stock || 99)"
+                  class="w-9 h-9 rounded-full bg-white dark:bg-slate-700 flex items-center justify-center font-bold text-slate-700 dark:text-white shadow-sm active:scale-90 disabled:opacity-40 transition"
+                >+</button>
+              </div>
+              <button
+                type="button"
+                @click="confirmProductToCart"
+                class="flex-1 h-11 rounded-full bg-[#A73400] hover:bg-[#8C2B00] text-white font-label text-label-lg shadow-sm active:scale-[0.97] transition-all tabular-nums"
+              >
+                Tambah · {{ formatCurrency((selectedProduct.final_price ?? selectedProduct.base_price) * productQty) }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </div>
 
     <!-- Cart Preview Modal -->
     <CartPreviewModal
@@ -433,7 +581,7 @@ function goToCheckout() {
 
     <!-- Floating Cart Bar -->
     <DsFloatingCartBar
-      v-if="!showDetailModal"
+      v-if="!showDetailModal && !showProductSheet"
       :total-items="cartStore.totalItems"
       :formatted-total="formatCurrency(cartStore.subtotal)"
       @preview="showCartPreview = !showCartPreview"
@@ -460,5 +608,59 @@ function goToCheckout() {
 .slide-up-leave-to {
   transform: translateY(100%);
   opacity: 0;
+}
+.sheet-fade-enter-active,
+.sheet-fade-leave-active {
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sheet-fade-enter-from,
+.sheet-fade-leave-to {
+  opacity: 0;
+}
+.sheet-slide-up-enter-active {
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.sheet-slide-up-leave-active {
+  transition: transform 240ms cubic-bezier(0.4, 0, 1, 1);
+  will-change: transform;
+}
+.sheet-slide-up-enter-from,
+.sheet-slide-up-leave-to {
+  transform: translateY(100%);
+}
+
+.scroll-reveal-item {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0) scale(0.985);
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.scroll-reveal-item.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal-item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+@keyframes menuLogoPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@keyframes menuBarGlide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(220%); }
+}
+.menu-logo-pulse {
+  animation: menuLogoPulse 1.8s ease-in-out infinite;
+}
+.menu-bar-glide {
+  animation: menuBarGlide 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 </style>

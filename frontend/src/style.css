@@ -423,3 +423,73 @@
     transform: rotate(360deg);
   }
 }
+
+/* ─── iOS Bottom Sheet (Global Admin & POS Modals) ─── */
+@keyframes iosBackdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes iosSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes iosModalPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ios-sheet-backdrop {
+  animation: iosBackdropFade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ios-sheet-panel {
+  animation: iosSheetSlideUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 640px) {
+  .ios-sheet-panel {
+    animation: iosModalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    padding-bottom: 0;
+  }
+}
+
+/* Global iOS Scroll Lock while any bottom sheet / modal is open */
+html:has(.ios-sheet-backdrop),
+body:has(.ios-sheet-backdrop),
+body:has(.ios-sheet-backdrop) main,
+body:has(.ios-sheet-backdrop) main > div {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+.ios-sheet-backdrop {
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+
+.ios-sheet-panel {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+body:has(.ios-sheet-backdrop) .ds-mobile-bottom-nav {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(120%) !important;
+}

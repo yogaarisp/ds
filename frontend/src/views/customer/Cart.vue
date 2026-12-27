@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
 import { useAuthStore } from '@/stores/auth'
 import { usePrinter } from '@/composables/usePrinter'
-import api, { tableApi, STORAGE_BASE_URL } from '@/api'
+import api, { tableApi, deliveryApi, customerAddressApi, STORAGE_BASE_URL } from '@/api'
 import Swal from 'sweetalert2'
 import LazyImage from '@/components/LazyImage.vue'
 import DsButton from '@/components/customer/DsButton.vue'
@@ -147,9 +147,10 @@ async function fetchPaymentMethods() {
         paymentMethods.value = nonTransfers
       }
 
-      // Set default to first method
+      // Set default to first available non-QRIS method
       if (paymentMethods.value.length > 0) {
-        selectedPaymentMethod.value = paymentMethods.value[0].id
+        const defaultMethod = paymentMethods.value.find(pm => !isQrisMethod(pm))
+        selectedPaymentMethod.value = defaultMethod ? defaultMethod.id : null
       }
     }
   } catch (error) {
@@ -226,7 +227,35 @@ function toggleNoteEditor(cartId) {
   editingNoteId.value = editingNoteId.value === cartId ? null : cartId
 }
 
+function isQrisMethod(method) {
+  const name = (method?.name || '').toLowerCase()
+  const type = (method?.type || '').toLowerCase()
+  return type === 'qris' || name.includes('qris')
+}
+
+function showQrisComingSoonNotif() {
+  Swal.fire({
+    icon: 'info',
+    title: 'QRIS Segera Hadir',
+    text: 'Pembayaran menggunakan QRIS akan segera hadir. Silakan gunakan metode pembayaran Cash atau Transfer Bank untuk sementara.',
+    confirmButtonColor: '#A73400',
+    confirmButtonText: 'Mengerti',
+    width: '300px',
+    customClass: {
+      popup: 'rounded-2xl font-body text-body-md',
+      title: 'font-title text-title-md',
+      htmlContainer: 'font-body text-body-sm'
+    }
+  })
+}
+
 function handlePaymentSelection(method) {
+  // QRIS temporarily disabled with "coming soon" notification
+  if (isQrisMethod(method)) {
+    showQrisComingSoonNotif()
+    return
+  }
+
   // If it's the transfer group, show bank list modal
   if (method.id === 'transfer-group' || method.is_group) {
     showTransferModal.value = true
@@ -295,6 +324,12 @@ async function handleCheckout() {
     return
   }
 
+  const activeMethod = paymentMethods.value.find(pm => pm.id === selectedPaymentMethod.value)
+  if (isQrisMethod(activeMethod)) {
+    showQrisComingSoonNotif()
+    return
+  }
+
   // If transfer group selected but no bank chosen, show error
   if (selectedPaymentMethod.value === 'transfer-group' && !selectedTransferMethod.value) {
     Swal.fire({
@@ -330,6 +365,30 @@ async function handleCheckout() {
     return
   }
 
+  if (deliveryType.value === 'delivery') {
+    if (deliverySettings.value && !deliverySettings.value.is_available_now) {
+      Swal.fire('Delivery Tidak Tersedia', 'Layanan delivery sedang tutup saat ini.', 'warning')
+      return
+    }
+    const minOrder = Number(deliverySettings.value?.minimum_order || 0)
+    if (cartStore.subtotal < minOrder) {
+      Swal.fire('Minimum Order', `Minimum pesanan untuk delivery adalah ${formatCurrency(minOrder)}`, 'warning')
+      return
+    }
+    if (authStore.isAuthenticated && !selectedAddressId.value) {
+      Swal.fire('Pilih Alamat', 'Silakan pilih atau tambah alamat pengiriman terlebih dahulu.', 'warning')
+      return
+    }
+    if (!authStore.isAuthenticated && !guestDeliveryAddress.value.trim()) {
+      Swal.fire('Alamat Diperlukan', 'Masukkan alamat lengkap pengiriman Anda.', 'warning')
+      return
+    }
+    if (!selectedCourier.value) {
+      Swal.fire('Pilih Kurir', 'Silakan cek ongkir dan pilih layanan pengiriman terlebih dahulu.', 'warning')
+      return
+    }
+  }
+
   if (isMounted.value) {
     processing.value = true
   }
@@ -351,17 +410,32 @@ async function handleCheckout() {
       ? selectedTransferMethod.value.id
       : selectedPaymentMethod.value
 
+    const isDelivery = deliveryType.value === 'delivery'
     const payload = {
       customer_id: authStore.user?.id,
       payment_method_id: paymentMethodId,
       order_type: 'instant',
       items: items,
-      total_amount: cartStore.subtotal,
+      subtotal: cartStore.subtotal,
+      total: grandTotal.value,
+      total_amount: grandTotal.value,
       paid_amount: 0,
       payment_status: 'pending',
-      table_code: cartStore.tableCode || null,
+      table_code: isDelivery ? null : (cartStore.tableCode || null),
       customer_name: guestName.value || null,
-      customer_phone: guestPhone.value || null
+      customer_phone: guestPhone.value || null,
+      delivery_type: isDelivery ? 'delivery' : 'pickup',
+      delivery_address_id: isDelivery && authStore.isAuthenticated ? selectedAddressId.value : null,
+      delivery_provider: isDelivery ? selectedCourier.value?.provider : null,
+      shipping_cost: isDelivery ? shippingCost.value : 0,
+      distance_km: isDelivery ? deliveryDistanceKm.value : null,
+      estimated_delivery_minutes: isDelivery ? selectedCourier.value?.estimated_minutes : null,
+      delivery_details: isDelivery ? {
+        courier_name: selectedCourier.value?.name,
+        guest_address: !authStore.isAuthenticated ? guestDeliveryAddress.value : null,
+        guest_lat: !authStore.isAuthenticated ? guestLat.value : null,
+        guest_lng: !authStore.isAuthenticated ? guestLng.value : null,
+      } : null,
     }
 
     const response = await api.post('/transactions', payload)
@@ -408,23 +482,183 @@ async function handleCheckout() {
 
 const deliveryType = ref(cartStore.hasTable ? 'dine_in' : 'takeaway')
 
+// Delivery & Cek Ongkir state
+const deliverySettings = ref(null)
+const customerAddresses = ref([])
+const selectedAddressId = ref(null)
+const guestDeliveryAddress = ref('')
+const guestLat = ref('')
+const guestLng = ref('')
+const gettingGps = ref(false)
+const checkingOngkir = ref(false)
+const ongkirError = ref('')
+const deliveryDistanceKm = ref(null)
+const deliveryOptions = ref([])
+const selectedCourier = ref(null)
+
+const shippingCost = computed(() => {
+  if (deliveryType.value !== 'delivery' || !selectedCourier.value) return 0
+  return Number(selectedCourier.value.cost || 0)
+})
+
+const grandTotal = computed(() => {
+  return Number(cartStore.subtotal || 0) + shippingCost.value
+})
+
+async function loadDeliveryContext() {
+  try {
+    const res = await deliveryApi.getSettings()
+    deliverySettings.value = res.data
+  } catch (e) {
+    console.error('Failed to load delivery settings:', e)
+  }
+
+  if (authStore.isAuthenticated) {
+    try {
+      const addrRes = await customerAddressApi.getAll()
+      customerAddresses.value = addrRes.data || []
+      const def = customerAddresses.value.find(a => a.is_default) || customerAddresses.value[0]
+      if (def) {
+        selectedAddressId.value = def.id
+        if (def.latitude && def.longitude) {
+          await checkOngkirForAddress(def.id)
+        } else {
+          ongkirError.value = 'Alamat ini belum memiliki titik koordinat GPS. Edit alamat untuk menambahkan lokasi.'
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load addresses:', e)
+    }
+  }
+}
+
+async function checkOngkirForAddress(addressId) {
+  if (!addressId) return
+  checkingOngkir.value = true
+  ongkirError.value = ''
+  deliveryOptions.value = []
+  selectedCourier.value = null
+  deliveryDistanceKm.value = null
+  try {
+    const res = await deliveryApi.checkOngkir({ address_id: addressId, subtotal: cartStore.subtotal })
+    deliveryDistanceKm.value = res.data.distance_km
+    deliveryOptions.value = res.data.delivery_options || []
+    if (deliveryOptions.value.length > 0) {
+      selectedCourier.value = deliveryOptions.value[0]
+    }
+  } catch (e) {
+    ongkirError.value = e.response?.data?.message || 'Gagal menghitung ongkos kirim'
+  } finally {
+    checkingOngkir.value = false
+  }
+}
+
+async function checkOngkirForCoords(lat, lng) {
+  if (!lat || !lng) return
+  checkingOngkir.value = true
+  ongkirError.value = ''
+  deliveryOptions.value = []
+  selectedCourier.value = null
+  deliveryDistanceKm.value = null
+  try {
+    const res = await deliveryApi.checkOngkir({ latitude: Number(lat), longitude: Number(lng), subtotal: cartStore.subtotal })
+    deliveryDistanceKm.value = res.data.distance_km
+    deliveryOptions.value = res.data.delivery_options || []
+    if (deliveryOptions.value.length > 0) {
+      selectedCourier.value = deliveryOptions.value[0]
+    }
+  } catch (e) {
+    ongkirError.value = e.response?.data?.message || 'Gagal menghitung ongkos kirim'
+  } finally {
+    checkingOngkir.value = false
+  }
+}
+
+function detectGuestGps() {
+  if (!navigator.geolocation) {
+    Swal.fire('Tidak Didukung', 'Browser Anda tidak mendukung GPS', 'warning')
+    return
+  }
+  gettingGps.value = true
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      guestLat.value = Number(pos.coords.latitude.toFixed(6))
+      guestLng.value = Number(pos.coords.longitude.toFixed(6))
+      gettingGps.value = false
+      await checkOngkirForCoords(guestLat.value, guestLng.value)
+    },
+    () => {
+      gettingGps.value = false
+      Swal.fire('Gagal Ambil Lokasi', 'Aktifkan izin lokasi di browser Anda untuk cek ongkir otomatis.', 'error')
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  )
+}
+
+const customerTypeBadge = computed(() => {
+  const user = authStore.user
+  if (!authStore.isAuthenticated || !user) return null
+  const typeId = Number(user.customer_type_id)
+  const typeName = (user.customer_type?.name || '').toLowerCase()
+  if (typeId === 2 || typeName === 'reseller') return 'Reseller'
+  if (typeId === 3 || typeName === 'keluarga') return 'Keluarga'
+  return null
+})
+
+const showCourierPicker = ref(true)
+
+const displayedDeliveryOptions = computed(() => {
+  if (showCourierPicker.value || !selectedCourier.value) {
+    return deliveryOptions.value
+  }
+  return deliveryOptions.value.filter(opt => opt.provider === selectedCourier.value.provider)
+})
+
+function selectCourier(opt) {
+  if (!showCourierPicker.value && deliveryOptions.value.length > 1) {
+    showCourierPicker.value = true
+    return
+  }
+  selectedCourier.value = opt
+  showCourierPicker.value = false
+  if (opt?.provider === 'kurir_toko_cod') {
+    const cashMethod = paymentMethods.value.find(pm => (pm.type || '').toLowerCase() === 'cash')
+    if (cashMethod) {
+      selectedPaymentMethod.value = cashMethod.id
+    }
+  }
+}
+
+watch(selectedAddressId, async (newId) => {
+  if (deliveryType.value === 'delivery' && newId) {
+    const addr = customerAddresses.value.find(a => a.id === newId)
+    if (addr && addr.latitude && addr.longitude) {
+      await checkOngkirForAddress(newId)
+    } else {
+      deliveryOptions.value = []
+      selectedCourier.value = null
+      deliveryDistanceKm.value = null
+      ongkirError.value = 'Alamat belum punya koordinat GPS. Silakan edit di menu Alamat Saya.'
+    }
+  }
+})
+
+watch(() => cartStore.subtotal, async () => {
+  if (deliveryType.value !== 'delivery') return
+  if (authStore.isAuthenticated && selectedAddressId.value) {
+    const addr = customerAddresses.value.find(a => a.id === selectedAddressId.value)
+    if (addr && addr.latitude && addr.longitude) {
+      await checkOngkirForAddress(selectedAddressId.value)
+    }
+  } else if (!authStore.isAuthenticated && guestLat.value && guestLng.value) {
+    await checkOngkirForCoords(guestLat.value, guestLng.value)
+  }
+})
+
 function handleDeliveryTypeSelection(type) {
   if (type === 'delivery') {
-    Swal.fire({
-      icon: 'info',
-      title: 'Segera Hadir!',
-      text: 'Layanan delivery akan segera tersedia.',
-      confirmButtonColor: '#A73400',
-      confirmButtonText: 'Oke',
-      width: '260px',
-      padding: '1em',
-      customClass: {
-        popup: 'rounded-2xl',
-        title: 'font-title text-title-md mb-1',
-        htmlContainer: 'font-body text-body-sm text-ds-on-surface-variant m-0',
-        confirmButton: 'px-4 py-1.5 font-label text-label-md rounded-full'
-      }
-    })
+    deliveryType.value = 'delivery'
+    loadDeliveryContext()
     return
   }
 
@@ -604,8 +838,167 @@ async function printReceipt(transactionData) {
             </button>
           </div>
 
+          <!-- Delivery Panel (Cek Ongkir & Kurir) -->
+          <div v-if="deliveryType === 'delivery'" class="space-y-3">
+            <DsCard variant="low" radius="md" padding="md" class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-ds-primary text-title-md">location_on</span>
+                  <span class="font-title text-title-sm text-ds-on-surface">Alamat Pengiriman</span>
+                </div>
+                <router-link
+                  v-if="authStore.isAuthenticated"
+                  to="/customer/addresses"
+                  class="text-xs font-semibold text-ds-primary hover:underline"
+                >
+                  + Kelola Alamat
+                </router-link>
+              </div>
+
+              <!-- Logged-in customer address selector -->
+              <template v-if="authStore.isAuthenticated">
+                <div v-if="customerAddresses.length > 0" class="space-y-2">
+                  <select
+                    v-model="selectedAddressId"
+                    class="w-full px-3 py-2.5 rounded-ds bg-ds-surface-lowest border border-ds-outline-variant text-body-sm text-ds-on-surface outline-none focus:border-ds-primary"
+                  >
+                    <option v-for="addr in customerAddresses" :key="addr.id" :value="addr.id">
+                      {{ addr.label }} — {{ addr.recipient_name }} ({{ addr.address }})
+                    </option>
+                  </select>
+                </div>
+                <div v-else class="text-body-sm text-ds-on-surface-variant py-1">
+                  Belum ada alamat tersimpan.
+                  <router-link to="/customer/addresses" class="text-ds-primary font-semibold underline">Tambah Alamat</router-link>
+                </div>
+              </template>
+
+              <!-- Guest delivery address & GPS -->
+              <template v-else>
+                <textarea
+                  v-model="guestDeliveryAddress"
+                  rows="2"
+                  placeholder="Masukkan alamat lengkap pengiriman (Jalan, No. Rumah, Patokan)..."
+                  class="w-full px-3 py-2 rounded-ds bg-ds-surface-lowest border border-ds-outline-variant text-body-sm text-ds-on-surface outline-none focus:border-ds-primary resize-none"
+                ></textarea>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    @click="detectGuestGps"
+                    :disabled="gettingGps || checkingOngkir"
+                    class="flex-1 py-2 px-3 rounded-full bg-ds-primary text-ds-on-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 active:scale-95 transition-all disabled:opacity-60"
+                  >
+                    <span class="material-symbols-outlined text-title-sm">my_location</span>
+                    <span>{{ gettingGps ? 'Mendeteksi GPS...' : 'Gunakan Lokasi Saya & Cek Ongkir' }}</span>
+                  </button>
+                </div>
+                <div v-if="guestLat && guestLng" class="text-[11px] text-emerald-700 dark:text-emerald-400">
+                  📍 Koordinat terdeteksi: {{ guestLat }}, {{ guestLng }}
+                </div>
+              </template>
+
+              <!-- Minimum order warning -->
+              <div
+                v-if="deliverySettings && cartStore.subtotal < Number(deliverySettings.minimum_order)"
+                class="p-2.5 rounded-ds bg-amber-50 border border-amber-200 text-amber-800 text-xs"
+              >
+                Minimal order delivery <strong>{{ formatCurrency(deliverySettings.minimum_order) }}</strong> (kurang {{ formatCurrency(Number(deliverySettings.minimum_order) - cartStore.subtotal) }} lagi).
+              </div>
+
+              <!-- Ongkir loading / error -->
+              <div v-if="checkingOngkir" class="text-xs text-ds-on-surface-variant flex items-center gap-2 py-1">
+                <span class="animate-spin w-3.5 h-3.5 border-2 border-ds-primary border-t-transparent rounded-full"></span>
+                Menghitung jarak & ongkos kirim...
+              </div>
+              <div v-else-if="ongkirError" class="p-2.5 rounded-ds bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                {{ ongkirError }}
+              </div>
+
+              <!-- Courier options -->
+              <div v-if="deliveryOptions.length > 0" class="space-y-2 pt-1">
+                <div class="flex items-center justify-between text-xs text-ds-on-surface-variant">
+                  <span class="font-semibold text-ds-on-surface">Pilih Layanan Pengiriman</span>
+                  <div class="flex items-center gap-2">
+                    <span v-if="deliveryDistanceKm !== null">Jarak: <strong>{{ deliveryDistanceKm }} km</strong></span>
+                    <button
+                      v-if="!showCourierPicker && deliveryOptions.length > 1"
+                      type="button"
+                      @click="showCourierPicker = true"
+                      class="text-ds-primary font-semibold hover:underline"
+                    >
+                      Ubah
+                    </button>
+                  </div>
+                </div>
+                <div class="space-y-1.5">
+                  <button
+                    v-for="opt in displayedDeliveryOptions"
+                    :key="opt.provider"
+                    type="button"
+                    @click="selectCourier(opt)"
+                    class="w-full p-2.5 rounded-ds border text-left flex items-center justify-between gap-2 transition-all"
+                    :class="selectedCourier?.provider === opt.provider
+                      ? 'bg-ds-surface-lowest border-ds-primary ring-1 ring-ds-primary'
+                      : 'bg-ds-surface-lowest border-ds-outline-variant hover:border-ds-primary/50'"
+                  >
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <p class="font-title text-title-sm text-ds-on-surface truncate">{{ opt.name }}</p>
+                        <span
+                          v-if="opt.is_free_shipping"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 shrink-0"
+                        >
+                          Free Ongkir
+                        </span>
+                      </div>
+                      <p class="text-[11px] text-ds-on-surface-variant">
+                        <template v-if="opt.provider === 'kurir_toko_cod'">
+                          Janjian titik temu via WhatsApp
+                        </template>
+                        <template v-else-if="opt.is_free_shipping && opt.free_shipping_reason">
+                          {{ opt.free_shipping_reason }}
+                        </template>
+                        <template v-else>
+                          Diantar langsung oleh kurir toko
+                        </template>
+                      </p>
+                      <p
+                        v-if="!opt.is_free_shipping && opt.free_shipping_min_order && cartStore.subtotal < opt.free_shipping_min_order"
+                        class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5"
+                      >
+                        Tambah {{ formatCurrency(opt.free_shipping_min_order - cartStore.subtotal) }} lagi untuk Free Ongkir!
+                      </p>
+                    </div>
+                    <div class="flex flex-col items-end shrink-0">
+                      <span
+                        v-if="opt.is_free_shipping && opt.original_cost > 0"
+                        class="text-[11px] text-ds-on-surface-variant line-through tabular-nums"
+                      >
+                        {{ formatCurrency(opt.original_cost) }}
+                      </span>
+                      <span
+                        class="font-title text-title-sm tabular-nums"
+                        :class="opt.is_free_shipping ? 'text-emerald-700 dark:text-emerald-400' : 'text-ds-primary'"
+                      >
+                        {{ opt.is_free_shipping ? 'Rp 0' : formatCurrency(opt.cost) }}
+                      </span>
+                    </div>
+                  </button>
+                </div>
+
+                <div
+                  v-if="selectedCourier?.provider === 'kurir_toko_cod'"
+                  class="p-2.5 rounded-ds bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2"
+                >
+                  <span class="material-symbols-outlined text-base shrink-0 mt-0.5" aria-hidden="true">chat</span>
+                  <span>Titik temu & waktu ketemuan COD akan dikoordinasikan oleh kurir kami melalui <strong>WhatsApp</strong> setelah pesanan dibuat.</span>
+                </div>
+              </div>
+            </DsCard>
+          </div>
+
           <!-- Table / Mode Summary Bar -->
-          <DsCard variant="low" radius="md" padding="md" class="flex items-center justify-between gap-gutter-md">
+          <DsCard v-else variant="low" radius="md" padding="md" class="flex items-center justify-between gap-gutter-md">
             <div class="flex items-center gap-gutter-md min-w-0">
               <div class="w-9 h-9 rounded-ds bg-ds-surface-lowest border border-ds-outline-variant flex items-center justify-center shrink-0">
                 <span class="material-symbols-outlined text-ds-primary text-title-md" aria-hidden="true">
@@ -824,9 +1217,17 @@ async function printReceipt(transactionData) {
                 </span>
 
                 <div class="min-w-0">
-                  <p class="font-title text-title-sm text-ds-on-surface truncate">
-                    {{ method.name }}
-                  </p>
+                  <div class="flex items-center gap-2">
+                    <p class="font-title text-title-sm text-ds-on-surface truncate">
+                      {{ method.name }}
+                    </p>
+                    <span
+                      v-if="isQrisMethod(method)"
+                      class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-label bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 shrink-0"
+                    >
+                      Segera Hadir
+                    </span>
+                  </div>
                   <p class="font-body text-body-sm text-ds-on-surface-variant truncate">
                     {{ getPaymentSubtitle(method) }}
                   </p>
@@ -877,10 +1278,33 @@ async function printReceipt(transactionData) {
         <!-- 6. Ringkasan Pembayaran -->
         <section aria-label="Ringkasan Pembayaran">
           <DsCard variant="elevated" radius="lg" padding="md" class="flex flex-col gap-gutter-sm">
+            <div v-if="customerTypeBadge" class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-sm text-ds-on-surface-variant">Tipe Akun</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-label bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                Harga {{ customerTypeBadge }}
+              </span>
+            </div>
             <div class="flex items-center justify-between gap-gutter-sm">
               <span class="font-body text-body-md text-ds-on-surface-variant">Subtotal Pesanan</span>
               <span class="font-body text-body-md text-ds-on-surface tabular-nums">
                 {{ formatCurrency(cartStore.subtotal) }}
+              </span>
+            </div>
+            <div v-if="deliveryType === 'delivery'" class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-md text-ds-on-surface-variant">
+                Ongkos Kirim <span v-if="selectedCourier" class="text-xs">({{ selectedCourier.name }})</span>
+              </span>
+              <span v-if="selectedCourier?.is_free_shipping" class="flex items-center gap-1.5 tabular-nums">
+                <span
+                  v-if="selectedCourier.original_cost > 0"
+                  class="font-body text-body-sm text-ds-on-surface-variant line-through"
+                >
+                  {{ formatCurrency(selectedCourier.original_cost) }}
+                </span>
+                <span class="font-label text-label-md text-emerald-700 dark:text-emerald-400">Rp 0</span>
+              </span>
+              <span v-else class="font-body text-body-md text-ds-on-surface tabular-nums">
+                {{ selectedCourier ? formatCurrency(shippingCost) : '-' }}
               </span>
             </div>
             <div class="flex items-center justify-between gap-gutter-sm">
@@ -890,7 +1314,7 @@ async function printReceipt(transactionData) {
             <div class="pt-gutter-sm border-t border-ds-outline-variant flex items-center justify-between gap-gutter-sm">
               <span class="font-title text-title-md text-ds-on-surface">Total Bayar</span>
               <span class="font-title text-headline-md text-ds-primary tabular-nums">
-                {{ formatCurrency(cartStore.subtotal) }}
+                {{ formatCurrency(grandTotal) }}
               </span>
             </div>
           </DsCard>
@@ -909,7 +1333,7 @@ async function printReceipt(transactionData) {
         <div class="flex flex-col min-w-0">
           <span class="font-body text-body-sm text-ds-on-surface-variant">Total Bayar</span>
           <span class="font-title text-headline-md text-ds-on-surface tabular-nums truncate">
-            {{ formatCurrency(cartStore.subtotal) }}
+            {{ formatCurrency(grandTotal) }}
           </span>
         </div>
 

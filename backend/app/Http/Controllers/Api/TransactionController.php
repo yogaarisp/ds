@@ -79,9 +79,21 @@ class TransactionController extends Controller
             'items.*.is_frozen' => 'sometimes|boolean',
             'items.*.unit_price' => 'sometimes|integer|min:0',
             'table_code' => 'nullable|string|exists:tables,code',
+            'payment_method_id' => 'nullable|exists:payment_methods,id',
+            'delivery_type' => 'nullable|in:pickup,delivery',
+            'delivery_address_id' => 'nullable|exists:customer_addresses,id',
+            'delivery_provider' => 'nullable|string|max:50',
+            'shipping_cost' => 'nullable|numeric|min:0',
+            'distance_km' => 'nullable|numeric|min:0',
+            'estimated_delivery_minutes' => 'nullable|integer|min:0',
+            'delivery_details' => 'nullable|array',
         ]);
 
-        $validated['user_id'] = auth('sanctum')->id();
+        $authUser = auth('sanctum')->user();
+        $validated['user_id'] = ($authUser instanceof \App\Models\User) ? $authUser->id : null;
+        if ($authUser instanceof \App\Models\Customer && empty($validated['customer_id'])) {
+            $validated['customer_id'] = $authUser->id;
+        }
 
         // Handle table code
         if (!empty($validated['table_code'])) {
@@ -94,7 +106,7 @@ class TransactionController extends Controller
 
         $transaction = $this->transactionService->createTransaction($validated);
 
-        return response()->json($transaction->load(['items.product', 'items.package', 'items.packageCombination.items.product', 'customer', 'user']), 201);
+        return response()->json($transaction->load(['items.product', 'items.package', 'items.packageCombination.items.product', 'customer', 'user', 'deliveryAddress']), 201);
     }
 
     public function update(Request $request, Transaction $transaction)

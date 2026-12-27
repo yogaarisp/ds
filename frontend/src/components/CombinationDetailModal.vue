@@ -181,7 +181,7 @@ function formatCurrency(value) {
     <Transition name="fade" mode="out-in">
       <div
         v-if="show"
-        class="absolute inset-0 bg-black/50 transition-opacity pointer-events-auto touch-none"
+        class="absolute inset-0 bg-black/45 backdrop-blur-[2px] transition-opacity pointer-events-auto touch-none"
         @click="emit('close')"
         @wheel.prevent
         @touchmove.prevent
@@ -197,6 +197,11 @@ function formatCurrency(value) {
         :aria-label="combination.name || 'Detail Menu'"
         class="relative w-full max-w-md bg-ds-surface text-ds-on-surface font-body rounded-t-ds-xl sm:rounded-ds-xl border border-ds-outline-variant overflow-hidden pointer-events-auto max-h-[92vh] flex flex-col shadow-[0_-8px_32px_rgba(38,24,20,0.18)]"
       >
+        <!-- iOS Grab Handle -->
+        <div class="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0 bg-ds-surface">
+          <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+        </div>
+
         <!-- Contextual Sticky Header -->
         <header class="shrink-0 bg-ds-surface border-b border-ds-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
           <div class="flex items-center gap-gutter-md min-w-0">
@@ -402,11 +407,13 @@ function formatCurrency(value) {
 }
 
 .slide-up-enter-active {
-  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .slide-up-leave-active {
-  transition: transform 150ms cubic-bezier(0.3, 0, 1, 1);
+  transition: transform 240ms cubic-bezier(0.4, 0, 1, 1);
+  will-change: transform;
 }
 
 .slide-up-enter-from,

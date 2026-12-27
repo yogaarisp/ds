@@ -38,7 +38,8 @@ class TransactionService
                 // Fallback to backend calculation
                 $subtotal = $this->calculateSubtotal($data['items'], $customer);
                 $discount = $data['discount'] ?? 0;
-                $total = $this->pricingService->calculateTotal($subtotal, $discount);
+                $shippingCost = ($data['delivery_type'] ?? 'pickup') === 'delivery' ? (float) ($data['shipping_cost'] ?? 0) : 0;
+                $total = $this->pricingService->calculateTotal($subtotal, $discount) + $shippingCost;
             }
 
             // Buat transaksi
@@ -57,6 +58,15 @@ class TransactionService
                 'total' => $total,
                 'paid_amount' => $data['paid_amount'] ?? 0,
                 'change_amount' => $this->pricingService->calculateChange($total, $data['paid_amount'] ?? 0),
+                'payment_method_id' => $data['payment_method_id'] ?? null,
+                'delivery_type' => $data['delivery_type'] ?? 'pickup',
+                'delivery_address_id' => $data['delivery_address_id'] ?? null,
+                'delivery_provider' => $data['delivery_provider'] ?? null,
+                'shipping_cost' => ($data['delivery_type'] ?? 'pickup') === 'delivery' ? (float) ($data['shipping_cost'] ?? 0) : 0,
+                'distance_km' => $data['distance_km'] ?? null,
+                'estimated_delivery_minutes' => $data['estimated_delivery_minutes'] ?? null,
+                'delivery_status' => ($data['delivery_type'] ?? 'pickup') === 'delivery' ? 'pending' : null,
+                'delivery_details' => $data['delivery_details'] ?? null,
                 'status' => 'pending',
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -89,7 +99,8 @@ class TransactionService
                 // Fallback to backend calculation
                 $subtotal = $this->calculateSubtotal($data['items'], $customer);
                 $discount = $data['discount'] ?? 0;
-                $total = $this->pricingService->calculateTotal($subtotal, $discount);
+                $shippingCost = ($data['delivery_type'] ?? 'pickup') === 'delivery' ? (float) ($data['shipping_cost'] ?? 0) : 0;
+                $total = $this->pricingService->calculateTotal($subtotal, $discount) + $shippingCost;
             }
 
             // Update data transaksi
@@ -123,6 +134,16 @@ class TransactionService
         $subtotal = 0;
 
         foreach ($items as $item) {
+            if (isset($item['subtotal'])) {
+                $subtotal += (int) $item['subtotal'];
+                continue;
+            }
+
+            if (isset($item['unit_price'])) {
+                $subtotal += $this->pricingService->calculateItemSubtotal((int) $item['unit_price'], $item['quantity']);
+                continue;
+            }
+
             if ($item['type'] === 'product') {
                 $product = Product::findOrFail($item['product_id']);
                 $unitPrice = $this->pricingService->calculateProductPrice($product, $customer);

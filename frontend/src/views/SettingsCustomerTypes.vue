@@ -216,8 +216,12 @@ async function handleDelete(type) {
     </div>
 
     <!-- Modal Form -->
-    <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/50 backdrop-blur-sm">
-      <div class="bg-white rounded-xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
+    <div v-if="showModal" @click.self="showModal = false" class="ios-sheet-backdrop fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-3 bg-black/50 backdrop-blur-sm">
+ <div class="max-h-[92dvh] ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white rounded-xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <div class="px-6 pt-6 pb-2 flex justify-between items-center text-slate-800">
           <h2 class="text-xl font-bold tracking-tight">
             {{ modalMode === 'create' ? 'Tipe Baru' : 'Edit Tipe' }}
@@ -251,13 +255,6 @@ async function handleDelete(type) {
           </div>
 
           <div class="pt-2 flex gap-3 text-slate-800">
-            <button 
-              type="button" 
-              @click="showModal = false" 
-              class="flex-1 py-4 rounded-xl text-slate-400 font-bold text-xs uppercase tracking-widest hover:bg-slate-50 transition-all"
-            >
-              Batal
-            </button>
             <button 
               type="submit" 
               class="flex-[2] bg-primary-500 py-4 rounded-xl text-white font-bold text-xs uppercase tracking-widest shadow-lg shadow-primary-500/20 hover:bg-primary-600 transition-all disabled:opacity-50"

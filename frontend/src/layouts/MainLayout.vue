@@ -169,21 +169,30 @@ function clearStorageOnly() {
   <div class="min-h-screen lg:h-screen lg:overflow-hidden lg:flex lg:flex-row bg-slate-50 font-sans">
     
     <!-- Mobile Header (Sticky & Glass) -->
-    <div class="lg:hidden fixed top-0 left-0 right-0 z-30 px-5 py-3.5 flex items-center justify-between bg-white/80 backdrop-blur-md border-b border-slate-200/60 transition-all duration-300">
-      <div class="flex items-center gap-3">
-        <div class="relative group">
-          <img v-if="settingsStore.storeLogo" :src="settingsStore.storeLogo" alt="Logo" class="relative w-[38px] h-[38px] object-cover" />
-          <div v-else class="relative w-[38px] h-[38px] bg-gradient-to-br from-primary-50 to-orange-50 flex items-center justify-center">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-5.5 h-5.5 text-primary-500"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+    <div class="lg:hidden fixed top-0 left-0 right-0 z-30 px-4 py-3 flex items-center justify-between bg-white/85 backdrop-blur-xl border-b border-orange-100/80 shadow-[0_4px_20px_rgba(167,52,0,0.05)] transition-all duration-300">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="relative group shrink-0 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50/70 p-1 border border-orange-100/80 shadow-sm">
+          <img v-if="settingsStore.storeLogo" :src="settingsStore.storeLogo" alt="Logo" class="relative w-8 h-8 object-contain rounded-lg" />
+          <div v-else class="relative w-8 h-8 flex items-center justify-center">
+             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-primary-500"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
           </div>
         </div>
-        <div>
-          <h1 class="text-[14.5px] font-bold text-slate-800 leading-tight">{{ settingsStore.storeName }}</h1>
-          <p class="text-[9.5px] font-medium text-slate-400 uppercase tracking-wider">POS System</p>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-[14.5px] font-bold text-slate-800 leading-tight truncate">{{ settingsStore.storeName }}</h1>
+            <span
+              class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0"
+              :class="settingsStore.settings.store_is_open === false ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full" :class="settingsStore.settings.store_is_open === false ? 'bg-rose-500' : 'bg-emerald-500'"></span>
+              {{ settingsStore.settings.store_status_mode === 'holiday' ? 'Libur' : (settingsStore.settings.store_is_open === false ? 'Tutup' : 'Buka') }}
+            </span>
+          </div>
+          <p class="text-[9.5px] font-semibold text-orange-600/80 uppercase tracking-wider">POS System</p>
         </div>
       </div>
       
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <!-- Install Button on Mobile Header if installable -->
         <button 
           v-if="isInstallable && !isInstalled"
@@ -198,8 +207,8 @@ function clearStorageOnly() {
         </button>
 
         <!-- Profile Action (Mobile) -->
-        <button @click="confirmClearCache" class="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors">
-          <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1-1-1.72v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        <button @click="confirmClearCache" class="p-2 rounded-xl bg-slate-50 border border-slate-200/70 text-slate-500 hover:text-orange-600 hover:bg-orange-50/70 transition-colors active:scale-95">
+          <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1-1-1.72v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
       </div>
     </div>
@@ -224,7 +233,7 @@ function clearStorageOnly() {
     <aside 
       :class="[
         'fixed inset-y-0 left-0 z-50 bg-white flex flex-col transition-all duration-300 cubic-bezier(0.4, 0, 0.2, 1)',
-        'lg:translate-x-0 lg:static lg:shadow-none rounded-r-3xl shadow-[4px_0_24px_-6px_rgba(0,0,0,0.08)] relative',
+        'lg:translate-x-0 lg:static lg:relative lg:shadow-none rounded-r-3xl shadow-[4px_0_24px_-6px_rgba(0,0,0,0.08)]',
         isCollapsed ? 'lg:w-[76px]' : 'lg:w-[240px]',
         sidebarOpen ? 'translate-x-0 shadow-2xl w-[240px]' : '-translate-x-full w-[240px]'
       ]"
@@ -390,7 +399,7 @@ function clearStorageOnly() {
     </main>
 
     <!-- Mobile Bottom Navigation (Floating Island V2) -->
-    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-10">
+    <nav class="ds-mobile-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-10 transition-all duration-200">
        <div class="bg-white/95 backdrop-blur-xl border-t border-orange-200 rounded-t-3xl px-1.5 py-2 flex items-center justify-between">
           <template v-for="item in filteredMenu.slice(0, 4)" :key="item.path">
           <!-- Special POS Button -->
@@ -432,8 +441,12 @@ function clearStorageOnly() {
 
     <!-- Clear Cache Modal (Kept same functional logic, refreshed style) -->
     <transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 scale-95" enter-to-class="opacity-100 scale-100" leave-active-class="transition duration-150 ease-in" leave-from-class="opacity-100 scale-100" leave-to-class="opacity-0 scale-95">
-      <div v-if="showClearConfirm" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
-        <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl border border-white/50">
+      <div v-if="showClearConfirm" class="ios-sheet-backdrop fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-[60] p-0 sm:p-4">
+ <div class="max-h-[92dvh] ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full max-w-sm p-6 shadow-2xl border border-white/50">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
           <div class="text-center mb-6">
             <div class="w-14 h-14 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-4 ring-4 ring-red-50/50">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-7 h-7"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>

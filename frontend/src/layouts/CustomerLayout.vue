@@ -127,12 +127,75 @@ function handleNavClick(item) {
   }
   router.push(item.path)
 }
+
+const isHolidayMode = computed(() => {
+  if (route.query.preview_holiday === '1') return true
+  return (
+    settingsStore.settings.store_status_mode === 'holiday' ||
+    settingsStore.settings.store_is_holiday === true
+  )
+})
+
+const isStoreClosed = computed(() => {
+  if (isHolidayMode.value || route.query.preview_closed === '1') return true
+  return settingsStore.settings.store_is_open === false
+})
+
+const storeClosedMessage = computed(() => {
+  if (isHolidayMode.value) {
+    return (
+      settingsStore.settings.store_holiday_message ||
+      'Outlet sedang libur sementara. Terima kasih atas pengertiannya, sampai jumpa kembali!'
+    )
+  }
+  return (
+    settingsStore.settings.store_closed_message ||
+    'Maaf, outlet sedang tutup sementara. Kami siap melayani kembali saat jam operasional.'
+  )
+})
+
+const holidayUntilLabel = computed(() => {
+  return (settingsStore.settings.store_holiday_until || '').trim()
+})
+
+const operatingHoursLabel = computed(() => {
+  if (settingsStore.settings.store_operating_hours_label) {
+    return settingsStore.settings.store_operating_hours_label
+  }
+  const open = settingsStore.settings.store_open_time || '10:00'
+  const close = settingsStore.settings.store_close_time || '21:00'
+  return `${open} – ${close} WIB`
+})
+
+const whatsappStoreLink = computed(() => {
+  const raw = (settingsStore.settings.store_phone || '').replace(/\D/g, '')
+  if (!raw) return null
+  const normalized = raw.startsWith('0') ? `62${raw.slice(1)}` : raw
+  const text = encodeURIComponent(`Halo ${settingsStore.storeName}, saya mau tanya info buka/pre-order ya.`)
+  return `https://wa.me/${normalized}?text=${text}`
+})
+
+const refreshingStoreStatus = ref(false)
+async function refreshStoreStatus() {
+  refreshingStoreStatus.value = true
+  try {
+    await settingsStore.loadSettings()
+  } finally {
+    refreshingStoreStatus.value = false
+  }
+}
 </script>
 
 <template>
-  <div class="min-h-screen bg-ds-surface text-ds-on-surface font-body antialiased pb-28 transition-colors">
+  <div class="min-h-screen bg-ds-surface text-ds-on-surface font-body antialiased pb-28 transition-colors relative">
 
-    <!-- Page Content -->
+    <!-- Main App Shell (grayscale + frozen when store is closed) -->
+    <div
+      class="transition-all duration-300"
+      :class="isStoreClosed ? 'grayscale opacity-70 pointer-events-none select-none max-h-screen overflow-hidden' : ''"
+      :aria-hidden="isStoreClosed ? 'true' : undefined"
+    >
+      <!-- Page Content -->
     <router-view v-slot="{ Component }">
       <transition name="fade" mode="out-in">
         <div :key="route.path" class="w-full">
@@ -189,6 +252,107 @@ function handleNavClick(item) {
 
     <!-- Warm iOS Bottom Sheet for Guest Auth Choice -->
     <AuthChoiceSheet />
+    </div>
+
+    <!-- iOS-Style Frosted Glass Freeze Overlay When Store Is Closed -->
+    <transition name="fade">
+      <div
+        v-if="isStoreClosed"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Outlet Sedang Tutup"
+        class="fixed inset-0 z-[100] flex items-center justify-center p-5 bg-stone-950/35 backdrop-blur-md"
+      >
+        <div
+          class="w-full max-w-sm rounded-[28px] bg-white/85 dark:bg-stone-900/85 backdrop-blur-2xl border border-white/60 dark:border-white/10 shadow-[0_24px_64px_rgba(0,0,0,0.24)] p-7 text-center flex flex-col items-center gap-4"
+        >
+          <!-- iOS Status Pill -->
+          <span
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-label tracking-wide uppercase border"
+            :class="isHolidayMode
+              ? 'bg-amber-500/15 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border-amber-500/25'
+              : 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border-rose-500/20'"
+          >
+            <span
+              class="w-1.5 h-1.5 rounded-full animate-pulse"
+              :class="isHolidayMode ? 'bg-amber-500' : 'bg-rose-500'"
+            ></span>
+            {{ isHolidayMode ? 'Sedang Libur' : 'Outlet Sedang Tutup' }}
+          </span>
+
+          <!-- Frosted Logo / Icon -->
+          <div
+            class="w-16 h-16 rounded-2xl bg-ds-surface-lowest/90 dark:bg-stone-800/90 border border-ds-outline-variant/60 shadow-sm flex items-center justify-center overflow-hidden p-2"
+          >
+            <img
+              v-if="settingsStore.storeLogo && !logoError"
+              :src="settingsStore.storeLogo"
+              @error="logoError = true"
+              :alt="settingsStore.storeName"
+              class="w-full h-full object-contain"
+            />
+            <span v-else class="material-symbols-outlined text-3xl text-ds-primary" aria-hidden="true">
+              {{ isHolidayMode ? 'beach_access' : 'bedtime' }}
+            </span>
+          </div>
+
+          <!-- Title & Message -->
+          <div class="space-y-1.5">
+            <h2 class="font-title text-headline-sm text-ds-on-surface">
+              {{ isHolidayMode ? `${settingsStore.storeName} Sedang Libur` : `${settingsStore.storeName} Istirahat Dulu` }}
+            </h2>
+            <p class="font-body text-body-sm text-ds-on-surface-variant leading-relaxed">
+              {{ storeClosedMessage }}
+            </p>
+          </div>
+
+          <!-- Operating Hours / Reopen Date Frosted Pill -->
+          <div
+            class="w-full rounded-2xl bg-ds-surface-low/80 dark:bg-stone-800/70 border border-ds-outline-variant/50 px-4 py-3 flex items-center justify-center gap-2 text-ds-on-surface"
+          >
+            <span class="material-symbols-outlined text-base text-ds-primary" aria-hidden="true">
+              {{ isHolidayMode && holidayUntilLabel ? 'event' : 'schedule' }}
+            </span>
+            <span class="font-label text-label-md">
+              <template v-if="isHolidayMode && holidayUntilLabel">
+                Buka kembali: {{ holidayUntilLabel }}
+              </template>
+              <template v-else>
+                Jam Buka: {{ operatingHoursLabel }}
+              </template>
+            </span>
+          </div>
+
+          <!-- iOS Actions -->
+          <div class="w-full flex flex-col gap-2 pt-1">
+            <a
+              v-if="whatsappStoreLink"
+              :href="whatsappStoreLink"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-ds-primary text-ds-on-primary font-label text-label-lg shadow-sm hover:bg-ds-primary-container active:scale-[0.98] transition-all"
+            >
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">chat</span>
+              <span>Chat Admin via WhatsApp</span>
+            </a>
+
+            <button
+              type="button"
+              @click="refreshStoreStatus"
+              :disabled="refreshingStoreStatus"
+              class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-ds-on-surface-variant hover:text-ds-on-surface hover:bg-black/5 dark:hover:bg-white/5 font-label text-label-md transition-colors disabled:opacity-50"
+            >
+              <span
+                class="material-symbols-outlined text-base"
+                :class="refreshingStoreStatus ? 'animate-spin' : ''"
+                aria-hidden="true"
+              >refresh</span>
+              <span>{{ refreshingStoreStatus ? 'Memeriksa...' : 'Cek Status Toko' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </transition>
 
   </div>
 </template>

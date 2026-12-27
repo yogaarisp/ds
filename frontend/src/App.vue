@@ -12,6 +12,9 @@ onMounted(() => {
   authStore.checkAuth()
   // Load settings initially to get favicon
   settingsStore.loadSettings()
+  if (typeof window !== 'undefined' && window.__dismissDsSplash) {
+    window.__dismissDsSplash()
+  }
 })
 
 // Dynamically update favicon

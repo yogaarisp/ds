@@ -589,11 +589,16 @@ function getStatusColor(status) {
 
     <!-- Modal -->
     <Teleport to="body">
-      <div v-if="showModal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm p-0 sm:p-4 overflow-hidden h-[100dvh]">
-        <div class="bg-white w-full h-full sm:h-auto sm:max-w-2xl sm:max-h-[90vh] sm:rounded-[2rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300">
+      <div v-if="showModal" @click.self="showModal = false" class="ios-sheet-backdrop fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm p-0 sm:p-4 overflow-hidden h-[100dvh]">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] sm:h-auto sm:max-w-2xl sm:max-h-[90vh] sm:rounded-[2rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
           <!-- Header -->
-          <div class="px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between shrink-0 border-b border-slate-100/50 bg-white sticky top-0 z-10">
-            <h2 class="text-base sm:text-lg font-bold text-slate-800 tracking-tight">
+          <div class="px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-slate-100/70 bg-white sticky top-0 z-10">
+            <div class="w-8"></div>
+            <h2 class="text-base font-semibold text-slate-800 tracking-tight text-center">
                 {{ editingCustomer ? 'Edit Customer' : 'Customer Baru' }}
             </h2>
             <button 
@@ -690,22 +695,15 @@ function getStatusColor(status) {
           </div>
 
           <!-- Footer -->
-          <div class="px-4 sm:px-6 py-3 sm:py-4 bg-white border-t border-slate-100 flex gap-2 sm:gap-3 sticky bottom-0 z-10">
-            <button 
-              type="button" 
-              @click="showModal = false" 
-              class="flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl sm:rounded-2xl bg-slate-50 text-slate-500 font-bold text-xs hover:bg-slate-100 transition-all active:scale-95"
-            >
-              Batal
-            </button>
+          <div class="px-5 pt-3.5 pb-4 bg-white border-t border-slate-100/70 sticky bottom-0 z-10">
             <button 
               @click="saveCustomer"
               type="submit" 
-              class="flex-[2] py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl sm:rounded-2xl bg-primary-500 text-white font-bold text-xs shadow-lg shadow-primary-500/20 hover:bg-primary-600 transition-all active:scale-95 flex items-center justify-center gap-2"
+              class="w-full py-3 px-4 rounded-full bg-primary-500 hover:bg-primary-600 text-white font-semibold text-sm shadow-lg shadow-primary-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
             >
               <span>{{ editingCustomer ? 'Update Data' : 'Simpan Customer' }}</span>
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
               </svg>
             </button>
           </div>
@@ -715,8 +713,12 @@ function getStatusColor(status) {
 
     <!-- History Modal -->
     <Teleport to="body">
-      <div v-if="showHistoryModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-3 overflow-hidden h-[100dvh]">
-        <div class="bg-white w-full h-full sm:h-[85vh] sm:max-w-4xl sm:rounded-[2rem] shadow-2xl overflow-hidden flex flex-col">
+      <div v-if="showHistoryModal" @click.self="showHistoryModal = false" class="ios-sheet-backdrop fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-3 overflow-hidden h-[100dvh]">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] sm:h-[85vh] sm:max-w-4xl sm:rounded-[2rem] shadow-2xl overflow-hidden flex flex-col">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
           <!-- Header -->
           <div class="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 flex flex-col gap-3 bg-white sticky top-0 z-10">
             <div class="flex items-center justify-between">

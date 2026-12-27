@@ -390,8 +390,12 @@ async function saveProduct() {
 
   <!-- Item Modal -->
   <Teleport to="body">
-    <div v-if="showModal" class="fixed inset-0 z-[9999] md:z-50 flex items-center justify-center md:bg-black/60 md:p-3 md:backdrop-blur-sm h-[100svh] overflow-hidden">
-      <div class="bg-white w-full h-full md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none animate-fade-in-up">
+    <div v-if="showModal" class="ios-sheet-backdrop fixed inset-0 z-[9999] md:z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-[2px] h-[100svh] overflow-hidden">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <!-- Header -->
         <div class="px-6 py-5 flex justify-between items-center bg-white shrink-0 border-b border-slate-100">
           <h2 class="text-lg font-medium text-slate-800 tracking-tight">
@@ -441,9 +445,6 @@ async function saveProduct() {
           </div>
 
           <div class="flex gap-3 pt-4">
-            <button type="button" @click="showModal = false" class="flex-1 py-3.5 rounded-2xl bg-slate-50 text-slate-500 text-xs font-medium uppercase tracking-wider hover:bg-slate-100 transition-all border border-slate-100">
-              Batal
-            </button>
             <button type="submit" class="flex-1 py-3.5 rounded-2xl bg-primary-500 text-white text-xs font-medium uppercase tracking-wider shadow-lg shadow-primary-500/20 hover:bg-primary-600 transition-all active:scale-[0.97]">
               Simpan
             </button>
@@ -455,8 +456,12 @@ async function saveProduct() {
 
   <!-- Add Inventory Stock Modal -->
   <Teleport to="body">
-    <div v-if="showAddStockModal" class="fixed inset-0 z-[9999] md:z-50 flex items-center justify-center md:bg-black/60 md:p-3 md:backdrop-blur-sm h-[100dvh] overflow-hidden">
-      <div class="bg-white w-full h-full md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none animate-fade-in-up">
+    <div v-if="showAddStockModal" class="ios-sheet-backdrop fixed inset-0 z-[9999] md:z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-[2px] h-[100dvh] overflow-hidden">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <!-- Header -->
         <div class="px-6 py-5 flex justify-between items-center bg-white shrink-0 border-b border-slate-100">
           <h2 class="text-lg font-medium text-slate-800 tracking-tight">
@@ -500,9 +505,6 @@ async function saveProduct() {
           </div>
 
           <div class="flex gap-3 pt-2">
-            <button type="button" @click="showAddStockModal = false" class="flex-1 py-3.5 rounded-2xl bg-slate-50 text-slate-500 text-xs font-medium uppercase tracking-wider hover:bg-slate-100 transition-all border border-slate-100">
-              Batal
-            </button>
             <button type="submit" class="flex-1 py-3.5 rounded-2xl bg-emerald-500 text-white text-xs font-medium uppercase tracking-wider shadow-lg shadow-emerald-500/20 hover:bg-emerald-600 transition-all active:scale-[0.97]">
               Simpan Stok
             </button>
@@ -514,8 +516,12 @@ async function saveProduct() {
 
   <!-- Adjust Product Stock Modal -->
   <Teleport to="body">
-    <div v-if="showProductStockModal" class="fixed inset-0 z-[9999] md:z-50 flex items-center justify-center md:bg-black/60 md:p-3 md:backdrop-blur-sm h-[100dvh] overflow-hidden">
-      <div class="bg-white w-full h-full md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none animate-fade-in-up">
+    <div v-if="showProductStockModal" class="ios-sheet-backdrop fixed inset-0 z-[9999] md:z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-[2px] h-[100dvh] overflow-hidden">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <!-- Header -->
         <div class="px-6 py-5 flex justify-between items-center bg-white shrink-0 border-b border-slate-100">
           <h2 class="text-lg font-medium text-slate-800 tracking-tight">
@@ -558,9 +564,6 @@ async function saveProduct() {
           </div>
 
           <div class="flex gap-3 pt-2">
-            <button type="button" @click="showProductStockModal = false" class="flex-1 py-3.5 rounded-2xl bg-slate-50 text-slate-500 text-xs font-medium uppercase tracking-wider hover:bg-slate-100 transition-all border border-slate-100">
-              Batal
-            </button>
             <button type="submit" class="flex-1 py-3.5 rounded-2xl bg-primary-500 text-white text-xs font-medium uppercase tracking-wider shadow-lg shadow-primary-500/20 hover:bg-primary-600 transition-all active:scale-[0.97]">
               Update Stok
             </button>
@@ -572,8 +575,12 @@ async function saveProduct() {
 
   <!-- New Product Modal -->
   <Teleport to="body">
-    <div v-if="showProductModal" class="fixed inset-0 z-[9999] md:z-50 flex items-center justify-center md:bg-black/60 md:p-3 md:backdrop-blur-sm h-[100dvh] overflow-hidden">
-      <div class="bg-white w-full h-full md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none animate-fade-in-up">
+    <div v-if="showProductModal" class="ios-sheet-backdrop fixed inset-0 z-[9999] md:z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-[2px] h-[100dvh] overflow-hidden">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] md:h-auto md:max-w-md md:rounded-[2.5rem] shadow-none md:shadow-2xl overflow-hidden flex flex-col overscroll-none ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
         <!-- Header -->
         <div class="px-6 py-5 flex justify-between items-center bg-white shrink-0 border-b border-slate-100">
           <h2 class="text-lg font-medium text-slate-800 tracking-tight">Menu Baru</h2>
@@ -618,15 +625,12 @@ async function saveProduct() {
               <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
             </div>
             <div class="flex-1">
-              <input type="file" @change="handleProductFileUpload" accept="image/*" class="text-[10px] file:bg-primary-50 file:text-primary-600 file:border-0 file:rounded-lg file:px-3 file:py-1.5 file:font-medium hover:file:bg-primary-100 cursor-pointer w-full uppercase tracking-wider"/>
+              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-50 text-[#A73400] text-[11px] font-semibold cursor-pointer active:scale-95 transition"><input type="file" @change="handleProductFileUpload" accept="image/*" class="hidden" /><span>{{ productImagePreview ? "Ganti Foto Produk" : "Upload Foto Produk" }}</span></label>
               <p class="text-[9px] text-slate-400 mt-1 font-medium italic">Resolusi terbaik: 512x512</p>
             </div>
           </div>
 
           <div class="flex gap-3 pt-3">
-            <button type="button" @click="showProductModal = false" class="flex-1 py-3.5 rounded-2xl bg-slate-50 text-slate-400 font-medium text-xs hover:bg-slate-100 transition-all uppercase tracking-widest">
-              Batal
-            </button>
             <button type="submit" class="flex-[2] bg-primary-500 py-3.5 rounded-2xl text-white font-medium text-xs shadow-lg shadow-primary-500/25 hover:bg-primary-600 transition-all active:scale-[0.97] uppercase tracking-widest">
               Simpan Produk
             </button>

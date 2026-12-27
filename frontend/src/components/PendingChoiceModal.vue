@@ -35,8 +35,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="posStore.showPendingChoice" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 sm:p-4 backdrop-blur-sm transition-all overflow-hidden">
-    <div class="bg-white w-full h-full sm:h-auto sm:max-w-md sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
+  <div v-if="posStore.showPendingChoice" class="ios-sheet-backdrop fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center z-50 sm:p-0 sm:p-4 backdrop-blur-sm transition-all overflow-hidden">
+ <div class="ios-sheet-panel rounded-t-3xl sm:rounded-3xl bg-white w-full h-auto max-h-[92dvh] sm:h-auto sm:max-w-md shadow-2xl overflow-hidden flex flex-col ">
+          <!-- iOS Grab Handle -->
+          <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+            <span class="w-10 h-1 rounded-full bg-slate-300/80"></span>
+          </div>
       <!-- Header -->
       <div class="bg-amber-50/80 border-b border-amber-100/50 px-4 py-3 relative backdrop-blur">
         <button 
