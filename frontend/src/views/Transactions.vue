@@ -276,9 +276,10 @@ async function confirmTransferLunas() {
 
   confirmingTransfer.value = true
   try {
-    const response = await transactionApi.complete(t.id, totalAmount, t.payment_method_id, 'full', 0)
+    const paymentMethodId = t.payment_method_id || t.payment_method?.id
+    const response = await transactionApi.complete(t.id, totalAmount, paymentMethodId, 'full', 0)
     selectedTransaction.value = response.data
-    await fetchTransactions()
+    await loadTransactions(pagination.value.current_page)
     Swal.fire({
       icon: 'success',
       title: 'Transfer Dikonfirmasi!',

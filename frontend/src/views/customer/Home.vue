@@ -503,9 +503,9 @@ onUnmounted(() => {
         <DsCard
           v-if="cartStore.hasTable"
           variant="interactive"
-          radius="md"
+          radius="lg"
           padding="md"
-          class="flex items-center justify-between gap-gutter-md cursor-pointer"
+          class="!rounded-[20px] flex items-center justify-between gap-gutter-md cursor-pointer"
           role="button"
           tabindex="0"
           @click="router.push('/customer/table')"
@@ -535,9 +535,9 @@ onUnmounted(() => {
         <DsCard
           v-else
           variant="interactive"
-          radius="md"
+          radius="lg"
           padding="md"
-          class="flex items-center justify-between gap-gutter-md cursor-pointer"
+          class="!rounded-[20px] flex items-center justify-between gap-gutter-md cursor-pointer"
           role="button"
           tabindex="0"
           @click="router.push('/customer/table')"
@@ -569,7 +569,7 @@ onUnmounted(() => {
         <!-- Skeleton Loading -->
         <div
           v-if="loadingSlides && slides.length === 0"
-          class="h-48 w-full rounded-ds-lg bg-ds-surface-high border border-ds-outline-variant animate-pulse flex items-center justify-center"
+          class="h-48 w-full rounded-[20px] bg-ds-surface-high border border-ds-outline-variant animate-pulse flex items-center justify-center"
         >
           <span class="font-body text-body-sm text-ds-on-surface-variant">Memuat promo...</span>
         </div>
@@ -577,7 +577,7 @@ onUnmounted(() => {
         <!-- Real Slides from Database -->
         <div
           v-else-if="slides.length > 0"
-          class="relative h-48 w-full rounded-ds-lg overflow-hidden border border-ds-outline-variant bg-ds-inverse-surface"
+          class="relative h-48 w-full rounded-[20px] overflow-hidden border border-ds-outline-variant bg-ds-inverse-surface"
         >
           <div
             v-for="(slide, index) in slides"
@@ -634,7 +634,7 @@ onUnmounted(() => {
         <!-- Fallback Promo Banner (if no active slides in DB) -->
         <div
           v-else
-          class="relative h-44 rounded-ds-lg overflow-hidden border border-ds-outline-variant bg-ds-inverse-surface p-gutter-lg flex items-end justify-between gap-gutter-md"
+          class="relative h-44 rounded-[20px] overflow-hidden border border-ds-outline-variant bg-ds-inverse-surface p-gutter-lg flex items-end justify-between gap-gutter-md"
         >
           <div class="flex flex-col gap-gutter-xs min-w-0">
             <span class="inline-flex w-fit items-center px-gutter-sm py-gutter-xs rounded-full bg-ds-primary-container text-ds-on-primary-container font-label text-label-md">
@@ -698,11 +698,11 @@ onUnmounted(() => {
         </div>
 
         <!-- Skeleton Grid -->
-        <div v-if="loadingPopular" class="grid grid-cols-2 gap-gutter-md">
+        <div v-if="loadingPopular" class="grid grid-cols-2 gap-3">
           <div
             v-for="i in 4"
             :key="'skel-' + i"
-            class="bg-ds-surface-lowest rounded-ds-lg border border-ds-outline-variant overflow-hidden animate-pulse"
+            class="bg-ds-surface-lowest rounded-[20px] border border-ds-outline-variant overflow-hidden animate-pulse"
           >
             <div class="h-28 bg-ds-surface-high"></div>
             <div class="p-gutter-md flex flex-col gap-2">
@@ -717,7 +717,7 @@ onUnmounted(() => {
         </div>
 
         <!-- Popular Items Grid -->
-        <div v-else-if="popularPackages.length > 0" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <div v-else-if="popularPackages.length > 0" class="grid grid-cols-2 gap-3 items-stretch">
           <DsMenuCard
             v-for="(comb, idx) in popularPackages"
             :key="comb.id"
@@ -747,9 +747,9 @@ onUnmounted(() => {
         <DsCard
           v-if="authStore.isAuthenticated"
           variant="low"
-          radius="md"
+          radius="lg"
           padding="md"
-          class="flex flex-col gap-gutter-md"
+          class="!rounded-[20px] flex flex-col gap-gutter-md"
         >
           <div class="flex items-center justify-between gap-gutter-md">
             <div class="flex items-center gap-gutter-md min-w-0">

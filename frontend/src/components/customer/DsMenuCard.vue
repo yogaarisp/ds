@@ -38,7 +38,7 @@ const emit = defineEmits(['select', 'add'])
 <template>
   <article
     @click="emit('select')"
-    class="h-full bg-ds-surface-lowest rounded-ds-lg border border-ds-outline-variant overflow-hidden flex flex-col justify-between cursor-pointer transition-colors duration-state-change ease-state-change hover:border-ds-outline active:scale-[0.99]"
+    class="h-full bg-ds-surface-lowest rounded-[20px] border border-ds-outline-variant overflow-hidden flex flex-col justify-between cursor-pointer transition-colors duration-state-change ease-state-change hover:border-ds-outline active:scale-[0.99]"
   >
     <div>
       <div class="relative h-28 bg-ds-surface-container overflow-hidden">
